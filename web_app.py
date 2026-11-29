@@ -171,6 +171,17 @@ if result:
     st.info(result["disclaimer"])
     from web_report import make_pdf
     st.download_button("Download PDF report", make_pdf(result), "contract-review.pdf", "application/pdf")
+    if uploaded:
+        from web_redline import make_amendment_schedule
+        try:
+            source_text = read_document(uploaded.name, uploaded.getvalue())
+            st.download_button("Download tracked Word amendment schedule",
+                               make_amendment_schedule(source_text, result),
+                               "proposed-amendments.docx",
+                               "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+            st.caption("Review-only amendment schedule, not an edited original contract. Unmatched and restricted recommendations are listed separately.")
+        except Exception:
+            st.warning("Word amendment export unavailable for this document.")
     import json
     st.download_button("Download review (JSON)", json.dumps(result, ensure_ascii=False, indent=2), "contract-review.json", "application/json")
     if st.button("Clear review"):
