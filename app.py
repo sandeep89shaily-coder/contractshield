@@ -29,7 +29,7 @@ from precedent_clauses import (PRECEDENT_CLAUSES, get_precedent, render_preceden
 from matter_store import (init_db, save_matter, list_matters, load_matter,
                           delete_matter, matter_count, matters_by_reviewer)
 from pipeda_compliance import (
-    detect_personal_information, pi_risk_summary,
+    detect_personal_information, pi_risk_summary, redact_personal_information,
     generate_retainer_disclosure, purge_expired_matters,
     purge_all_matters, matters_older_than,
 )
@@ -163,7 +163,7 @@ st.markdown("""
   </h1>
   <p style='color:#8fa4c4;margin:4px 0 0 0;font-size:12px;font-family:Arial;'>
     Contract Review &middot; Clause Benchmarking &middot; Negotiation Simulator &middot;
-    Unlimited Document Length &middot; Persistent Matter History &middot; True Track Changes
+    Long-document review &middot; Persistent Matter History &middot; True Track Changes
   </p>
 </div>
 """, unsafe_allow_html=True)
@@ -179,38 +179,27 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 st.markdown("""
-<div style='background:#f7f8f7;border:1px solid #d0d0d0;padding:9px 14px;border-radius:4px;
-            margin-bottom:14px;font-size:11px;color:#555;font-family:Arial;'>
-  <b>Security &amp; Compliance:</b>
-  <b>What is stored:</b> Uploaded files are processed by Streamlit into a temporary directory
-  and discarded when the session ends. Contract text is sent to Anthropic&rsquo;s API for
-  analysis and is not retained by Anthropic per their
-  <a href="https://www.anthropic.com/policies/terms" target="_blank">commercial API terms</a>
-  (Anthropic does not train on commercial API data). Matter history (risk levels, issue titles,
-  clause recommendations, reviewer name) is saved to a local SQLite database;
-  verbatim contract text is stripped before saving so the database contains analysis metadata
-  only &mdash; not raw contract text.
-  &bull; <b>PIPEDA:</b> Personal information patterns are scanned before each analysis.
-  A retainer disclosure template is available in Privacy &amp; PIPEDA Settings (sidebar).
-  &bull; <b>Cross-border transfer:</b> API calls are processed on Anthropic&rsquo;s US
-  infrastructure. Ensure client retainer covers this per PIPEDA Principle 3 (consent).
-  Suitable for on-premise or private cloud deployment.
+<div style='background:#fff8e7;padding:12px;border-radius:4px;'>
+  <b>Restricted development preview:</b> Synthetic or public sample contracts only.
+  Text submitted for analysis is transmitted to DeepSeek's API. Do not upload client,
+  privileged, confidential or personal information. The shared matter store is not
+  suitable for multiple customers. No zero-retention or compliance guarantee is made.
 </div>
 """, unsafe_allow_html=True)
 
-# ── API KEY ──
-api_key = ""
-_KEY_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "api_key.txt")
-if os.path.exists(_KEY_FILE):
-    try:
-        with open(_KEY_FILE, encoding="utf-8-sig") as f:
-            api_key = f.read().strip()
-    except OSError:
-        pass  # Silently skip unreadable key file
-if not api_key: api_key = os.environ.get("ANTHROPIC_API_KEY", "")
-if not api_key: api_key = st.sidebar.text_input("API Key", type="password")
-if not api_key: st.info("Enter your Anthropic API key to begin."); st.stop()
-ai = anthropic.Anthropic(api_key=api_key)
+# Server-side configuration only. The SDK is a protocol client; all AI calls go to DeepSeek.
+import hmac
+preview_password = os.environ.get("CONTRACTSHIELD_PREVIEW_PASSWORD", "")
+api_key = os.environ.get("DEEPSEEK_API_KEY", "")
+if not preview_password or not api_key:
+    st.info("The administrator must configure the server-side preview password and DeepSeek API key.")
+    st.stop()
+entered_password = st.sidebar.text_input("Private preview password", type="password")
+if not hmac.compare_digest(entered_password.encode("utf-8"), preview_password.encode("utf-8")):
+    st.stop()
+if not st.sidebar.checkbox("I will use only synthetic or public non-confidential sample contracts."):
+    st.stop()
+ai = anthropic.Anthropic(api_key=api_key, base_url="https://api.deepseek.com/anthropic")
 
 # ── SIDEBAR SETTINGS ──
 st.sidebar.header("Settings")
@@ -221,10 +210,10 @@ output_mode = st.sidebar.selectbox("Output Format", [
 analysis_depth = st.sidebar.selectbox("Depth", [
     "Standard Review", "Quick Scan", "Deep Dive + Redraft"], index=0)
 MODEL = st.sidebar.selectbox("Model", [
-    "claude-sonnet-4-5 (Recommended)",
-    "claude-opus-4-5 (Complex matters)"], index=0)
+    "deepseek-flash (Recommended)",
+    "deepseek-v4-pro (Complex matters)"], index=0)
 model_id = MODEL.split(" ")[0]
-use_caching = st.sidebar.checkbox("Prompt Caching", value=True)
+use_caching = False  # DeepSeek manages caching automatically
 
 st.sidebar.divider()
 st.sidebar.subheader("Compliance")
@@ -235,13 +224,16 @@ analysis_language = st.sidebar.selectbox("Analysis Language",
     ["English", "French / Français"], index=0,
     help="French mode: Analyse French-language contracts. Output memo in French. Quebec civil law benchmarks applied automatically.")
 
-_INPUT_RATE  = 3.0  if "sonnet" in model_id else 15.0
-_OUTPUT_RATE = 15.0 if "sonnet" in model_id else 75.0
+_INPUT_RATE = 0.30 if model_id == "deepseek-flash" else 1.32
+_OUTPUT_RATE = 1.20 if model_id == "deepseek-flash" else 3.96
 depth_tokens = {"Quick Scan": 8000, "Standard Review": 16000, "Deep Dive + Redraft": 20000}[analysis_depth]
-est = (3000 * 0.3 + 6000 * _INPUT_RATE) / 1_000_000 + depth_tokens * _OUTPUT_RATE / 1_000_000
-st.sidebar.caption(f"Est. cost per analysis: ~${est:.3f}")
+est = (9000 * _INPUT_RATE) / 1_000_000 + depth_tokens * _OUTPUT_RATE / 1_000_000
+st.sidebar.caption(f"Illustrative peak-rate cost (excludes retries): ~${est:.3f}")
 
 if "history" not in st.session_state: st.session_state.history = []
+
+def _response_text(response):
+    return "".join(block.text for block in response.content if getattr(block, "type", "") == "text")
 
 def _valid_docx(b) -> bool:
     """Return True if b looks like a valid DOCX (ZIP with PK header)."""
@@ -605,7 +597,7 @@ with st.sidebar.expander("Privacy & PIPEDA Settings", expanded=False):
         help    = "Add this clause to your standard client retainer agreement.")
     st.caption(
         "This clause addresses: consent, purpose limitation, cross-border transfer "
-        "to Anthropic's US infrastructure, Anthropic's no-training commitment, and "
+        "to the configured AI provider, and "
         "the lawyer's professional review obligation.")
 
 def validate_citations(analysis_json, clause_index):
@@ -726,73 +718,9 @@ def validate_upload(f) -> bool:
     return True
 
 
-def _claude_vision_ocr(images, ai_client, model_id: str, max_chars: int) -> str:
-    """Last-resort OCR using Claude's vision API.
-
-    Called when Tesseract is unavailable or produces < 200 characters of
-    usable text from a scanned PDF.  Each page image is base64-encoded and
-    sent to Claude with a focused extraction prompt.  Claude Vision handles
-    rotated text, poor contrast, multi-column layouts, stamps, and handwritten
-    annotations far better than Tesseract on degraded scans.
-
-    Cost: ~$0.002-0.004 per page at claude-sonnet rates (image tokens).
-    Rate: pages processed sequentially to avoid bursting.
-    """
-    import io as _io
-
-    text_parts = []
-    bar = st.progress(0)
-    total = len(images)
-
-    VISION_PROMPT = (
-        "You are a legal document OCR engine. Extract ALL text from this contract page "
-        "exactly as it appears, preserving paragraph structure, clause numbers, and "
-        "headings. Output only the extracted text — no commentary, no descriptions of "
-        "the image, no summaries. If a region is illegible, write [ILLEGIBLE]. "
-        "Maintain the original reading order (top-to-bottom, left-to-right for "
-        "English; right-to-left for any right-to-left scripts). This is a legal "
-        "document — accuracy is critical."
-    )
-
-    for i, img in enumerate(images):
-        try:
-            # Convert PIL Image → JPEG bytes → base64
-            buf = _io.BytesIO()
-            img.save(buf, format="JPEG", quality=92)
-            img_b64 = base64.standard_b64encode(buf.getvalue()).decode("utf-8")
-
-            resp = ai_client.messages.create(
-                model=model_id,
-                max_tokens=4096,
-                messages=[{
-                    "role": "user",
-                    "content": [
-                        {
-                            "type":  "image",
-                            "source": {
-                                "type":       "base64",
-                                "media_type": "image/jpeg",
-                                "data":       img_b64,
-                            },
-                        },
-                        {"type": "text", "text": VISION_PROMPT},
-                    ],
-                }],
-            )
-            page_text = resp.content[0].text.strip()
-            if page_text:
-                text_parts.append(f"\n[PAGE {i+1}]\n{page_text}\n")
-
-        except Exception as page_err:
-            st.warning(f"Claude Vision: page {i+1} failed ({page_err}) — skipping.")
-
-        bar.progress((i + 1) / total)
-        if sum(len(t) for t in text_parts) >= max_chars:
-            break
-
-    bar.empty()
-    return "".join(text_parts)
-
+def _disabled_cloud_ocr(images, ai_client, model_id: str, max_chars: int) -> str:
+    # Never send page images to a third party during pre-consent extraction.
+    raise ValueError("Local OCR was insufficient. Upload a text-based document or a clearer scan.")
 
 def extract_text_from_file(f, max_chars=500_000):
     """Extract raw text from a single uploaded file object.
@@ -800,9 +728,9 @@ def extract_text_from_file(f, max_chars=500_000):
     Three-tier OCR fallback for scanned PDFs:
       Tier 1 — pdfplumber   : instant, works on all text-based PDFs
       Tier 2 — Tesseract    : local OCR for scanned pages (requires pytesseract)
-      Tier 3 — Claude Vision: last resort when Tesseract unavailable or yields
+      Tier 3 — Cloud OCR (disabled): last resort when Tesseract unavailable or yields
                                < 200 usable characters. No extra API key needed —
-                               uses the same Anthropic client already configured.
+                               uses the same DeepSeek client already configured.
     """
     ext = f.name.rsplit('.', 1)[-1].lower() if '.' in f.name else ''
     text = ""; method = "text"
@@ -863,13 +791,13 @@ def extract_text_from_file(f, max_chars=500_000):
                 else:
                     st.warning(
                         f"Tesseract yielded only {tier2_chars} chars — "
-                        "this scan may be too degraded. Trying Claude Vision (Tier 3)...")
+                        "this scan may be too degraded. Trying Cloud OCR (disabled) (Tier 3)...")
 
             except Exception as e:
                 images = None
-                st.warning(f"Tesseract OCR failed: {e}. Trying Claude Vision fallback (Tier 3)...")
+                st.warning(f"Tesseract OCR failed: {e}. Trying Cloud OCR (disabled) fallback (Tier 3)...")
 
-            # ── Tier 3: Claude Vision fallback ───────────────────
+            # ── Tier 3: Cloud OCR (disabled) fallback ───────────────────
             if not tier2_ok:
                 try:
                     # Re-render images if Tesseract crashed before doing so
@@ -877,46 +805,46 @@ def extract_text_from_file(f, max_chars=500_000):
                         f.seek(0)
                         images = convert_from_bytes(f.read(), dpi=200)
                     st.info(
-                        f"Falling back to Claude Vision OCR on {len(images)} page(s). "
-                        "This uses image tokens (~$0.002–0.004/page).")
+                        f"Falling back to Cloud OCR (disabled) OCR on {len(images)} page(s). "
+                        "Remote OCR is disabled in this preview.")
                     text   = ""
-                    method = "Claude Vision OCR"
-                    text   = _claude_vision_ocr(images, ai, model_id, max_chars)
+                    method = "Cloud OCR (disabled) OCR"
+                    text   = _disabled_cloud_ocr(images, ai, model_id, max_chars)
                     vision_chars = len(re.sub(r'\[PAGE \d+\]|\s+', '', text))
                     if vision_chars >= 50:
                         st.success(
-                            f"Claude Vision OCR complete: {len(text):,} chars "
+                            f"Cloud OCR (disabled) OCR complete: {len(text):,} chars "
                             f"from {len(images)} pages")
                     else:
                         st.error(
-                            "Claude Vision also returned minimal text. "
+                            "Cloud OCR (disabled) also returned minimal text. "
                             "The document may be encrypted, corrupt, or contain "
                             "only images without text content.")
                 except Exception as vision_err:
                     st.error(
-                        f"Claude Vision OCR failed: {vision_err}. "
+                        f"Cloud OCR (disabled) OCR failed: {vision_err}. "
                         "Try a cleaner scan or a text-based PDF.")
 
         elif is_scanned and not HAS_OCR:
-            # No Tesseract — go straight to Claude Vision
+            # No Tesseract — go straight to Cloud OCR (disabled)
             # pdf2image (convert_from_bytes) is still needed to rasterise the pages.
             # It's installed with pytesseract in most setups, but guard here.
-            st.info("Tesseract not installed. Attempting Claude Vision OCR (Tier 3)...")
+            st.info("Tesseract not installed. Attempting Cloud OCR (disabled) OCR (Tier 3)...")
             f.seek(0)
             try:
                 from pdf2image import convert_from_bytes as _cfb
                 images = _cfb(f.read(), dpi=200)
                 text   = ""
-                method = "Claude Vision OCR"
-                text   = _claude_vision_ocr(images, ai, model_id, max_chars)
+                method = "Cloud OCR (disabled) OCR"
+                text   = _disabled_cloud_ocr(images, ai, model_id, max_chars)
                 vision_chars = len(re.sub(r'\[PAGE \d+\]|\s+', '', text))
                 if vision_chars >= 50:
                     st.success(
-                        f"Claude Vision OCR complete: {len(text):,} chars from {len(images)} pages")
+                        f"Cloud OCR (disabled) OCR complete: {len(text):,} chars from {len(images)} pages")
                 else:
-                    st.error("Claude Vision returned minimal text. Check the document quality.")
+                    st.error("Cloud OCR (disabled) returned minimal text. Check the document quality.")
             except Exception as vision_err:
-                st.error(f"Claude Vision OCR failed: {vision_err}")
+                st.error(f"Cloud OCR (disabled) OCR failed: {vision_err}")
 
     elif ext == 'docx':
         text = "\n".join(p.text for p in DocxDoc(f).paragraphs if p.text.strip())
@@ -924,13 +852,15 @@ def extract_text_from_file(f, max_chars=500_000):
         text = f.read().decode('utf-8', errors='replace')
 
     # Prepend an OCR notice so the AI handles artifacts gracefully
-    if method in ("OCR", "Claude Vision OCR"):
+    if method in ("OCR", "Cloud OCR (disabled) OCR"):
         notice = (
             f"[OCR NOTICE: Text extracted via {method}. "
             "Some characters may be misread — interpret in most likely legal context.]\n\n"
         )
         text = notice + text
 
+    if not text.strip():
+        raise ValueError("No usable text extracted; upload a readable document.")
     return text[:max_chars].strip(), method
 
 def build_clause_index(text):
@@ -1211,7 +1141,7 @@ def _call_ai_with_retry(ai_client, model_id: str, max_tokens: int,
             full = ""
             prog = st.empty() if progress_label else None
             with ai_client.messages.stream(
-                model=model_id, max_tokens=max_tokens,
+                model=model_id, max_tokens=max_tokens, thinking={"type": "disabled"},
                 system=system_cfg,
                 messages=history,
                 timeout=timeout,
@@ -2439,9 +2369,9 @@ def run_analysis(contract_text, clause_index, ctype, province, client_role,
             )
             try:
                 synth_resp = ai.messages.create(
-                    model=model_id, max_tokens=400,
+                    model=model_id, max_tokens=400, thinking={"type": "disabled"},
                     messages=[{"role":"user","content":synth_summary}])
-                synth_data, synth_ok = parse_json_response(synth_resp.content[0].text)
+                synth_data, synth_ok = parse_json_response(_response_text(synth_resp))
                 if synth_ok and isinstance(synth_data, dict):
                     # Validate the synthesis response fields before trusting them
                     if synth_data.get("executive_summary") and len(str(synth_data["executive_summary"])) > 20:
@@ -2476,7 +2406,7 @@ def run_analysis(contract_text, clause_index, ctype, province, client_role,
 
     elapsed = time.time() - start
     out_toks = len(full) // 4
-    cost = (3000*0.3 + (total_chars//4)*_INPUT_RATE)/1_000_000 + out_toks*_OUTPUT_RATE/1_000_000
+    cost = ((3000 + total_chars//4)*_INPUT_RATE)/1_000_000 + out_toks*_OUTPUT_RATE/1_000_000
     return data, full, elapsed, cost, is_json
 
 # ══════════════════════════════════════════════════════════════
@@ -3490,9 +3420,9 @@ Respond with ONLY valid JSON (no code fences):
 }}"""
         st.info("Analysing changes...")
         try:
-            resp = ai.messages.create(model=model_id, max_tokens=6000,
+            resp = ai.messages.create(model=model_id, max_tokens=6000, thinking={"type": "disabled"},
                 messages=[{"role":"user","content":compare_prompt}], timeout=180.0)
-            comp_data, comp_ok = parse_json_response(resp.content[0].text)
+            comp_data, comp_ok = parse_json_response(_response_text(resp))
             if comp_ok:
                 direction = html_escape(str(comp_data.get('overall_direction','MIXED')))
                 d_color   = {"IMPROVED":"#006400","WORSENED":"#8B0000","MIXED":"#B8860B","NEUTRAL":"#444"}.get(comp_data.get('overall_direction',''),"#444")
@@ -3514,7 +3444,7 @@ Respond with ONLY valid JSON (no code fences):
                         <b>Recommendation:</b> {html_escape(str(ch.get('recommendation','')))}
                     </div>""", unsafe_allow_html=True)
             else:
-                st.markdown(resp.content[0].text)
+                st.markdown(_response_text(resp))
         except Exception as e:
             st.error(f"Comparison error: {e}")
 
@@ -3562,9 +3492,9 @@ with tab_negotiate:
                 with st.spinner("Simulating opposing counsel responses..."):
                     try:
                         sim_resp = ai.messages.create(
-                            model=model_id, max_tokens=6000,
+                            model=model_id, max_tokens=6000, thinking={"type": "disabled"},
                             messages=[{"role":"user","content":sim_prompt}], timeout=180.0)
-                        sim_data, sim_ok = parse_json_response(sim_resp.content[0].text)
+                        sim_data, sim_ok = parse_json_response(_response_text(sim_resp))
                         if sim_ok and isinstance(sim_data, dict):
                             for sim in sim_data.get('simulations',[]):
                                 response   = sim.get('opposing_likely_response','UNKNOWN')
@@ -3585,7 +3515,7 @@ with tab_negotiate:
                                 file_name=f"negotiation_simulation_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json",
                                 mime="application/json")
                         else:
-                            st.markdown(sim_resp.content[0].text)
+                            st.markdown(_response_text(sim_resp))
                     except Exception as e:
                         st.error(f"Simulation error: {e}")
         else:
@@ -3707,10 +3637,10 @@ with tab_pipeda:
     st.markdown("#### Compliance Status")
     status_cols = st.columns(4)
     status_items = [
-        ("Contract text retention", "✓ None — discarded after session", "#15803d"),
-        ("Local DB storage",        "✓ Metadata only (text stripped)", "#15803d"),
-        ("Anthropic training",      "✓ Opt-out via commercial API",    "#15803d"),
-        ("Cross-border transfer",   "⚠ US infrastructure — disclose",  "#B8860B"),
+        ("Contract text retention", "No retention guarantee", "#15803d"),
+        ("Local DB storage",        "Potentially sensitive analysis metadata", "#15803d"),
+        ("Provider data use", "Not verified for client data", "#B8860B"),
+        ("Cross-border transfer", "Review provider terms", "#B8860B"),
     ]
     for col, (label, status, color) in zip(status_cols, status_items):
         col.markdown(
@@ -3727,8 +3657,8 @@ with tab_pipeda:
     st.markdown("#### Retainer Disclosure Clause")
     st.caption(
         "Insert this clause into your standard client retainer agreement. "
-        "It addresses all PIPEDA Principle 3 (consent) requirements for "
-        "AI-assisted processing and cross-border transfer to Anthropic's US infrastructure.")
+        "It is an unvalidated draft addressing "
+        "AI-assisted processing and cross-border transfer to the configured provider's processing locations.")
 
     ret_c1, ret_c2 = st.columns([1, 2])
     with ret_c1:
@@ -3826,13 +3756,13 @@ with tab_pipeda:
          "Restrict access to authorized personnel only."),
         ("Principle 8 — Openness",
          "Update the firm privacy policy to reference AI-assisted review.",
-         "Point clients to Anthropic's privacy policy for processor information."),
+         "Point clients to DeepSeek's applicable API privacy terms for processor information."),
         ("Cross-Border Transfer",
-         "Ensure retainer disclosure covers Anthropic's US infrastructure.",
+         "Ensure retainer disclosure covers the configured provider's processing locations.",
          "Consider whether client matters require heightened protection (e.g., health, government)."),
         ("Breach Response",
          "Establish a breach response procedure for incidents involving client documents.",
-         "Anthropic breach notifications: https://www.anthropic.com/policies/privacy"),
+         "Review the applicable DeepSeek API agreement and incident response process."),
     ]
 
     for title, action, detail in obligations:
@@ -3852,7 +3782,7 @@ with st.expander("About ContractCheck Pro v12.6"):
     st.markdown("""**ContractCheck Pro v12.6** — the most capable Canadian AI contract review tool available.
 
 **v12.0 — Major New Capabilities:**
-- **Unlimited document length** — contracts of any size analysed completely via an overlapping chunk-then-synthesise pipeline. No silent truncation. Enterprise agreements, M&A documents, and 100+ page construction contracts all handled.
+- **Long-document review** — overlapping chunk analysis subject to extraction limits and failures. Enterprise agreements, M&A documents, and 100+ page construction contracts all handled.
 - **Persistent matter history** — every analysis saved to a local SQLite database. Browse, reload, and compare past matters. Export all matters as JSON.
 - **True OOXML track changes** — redline DOCX uses `w:ins`/`w:del` XML elements. Microsoft Word shows real Track Changes that can be accepted or rejected natively by opposing counsel.
 - **Vetted precedent clause library** — 40+ pre-approved Canadian replacement clauses (liability caps, indemnities, IP, termination, force majeure, governing law, and more) by contract type. AI adapts from vetted precedent rather than drafting from scratch.
@@ -3862,6 +3792,6 @@ with st.expander("About ContractCheck Pro v12.6"):
 **Carried forward from v11:**
 Clause Risk Benchmark Engine · Enforceability Scoring · Negotiation Simulator · 15-clause mandatory checklist · 7-section memo · Confidence tagging · Firm playbook · Version comparison · Audit log · Partner review checklist · Citation validation · Source links · 10 jurisdictions
 
-**Security:** Zero data retention for contract text. Anthropic commercial API. Locally stored matter metadata only. Suitable for Law Society compliance requirements.
+**Security:** Restricted preview; no confidential client data. DeepSeek API. Shared storage is not production-ready.
 
 *AI first-pass. Must be reviewed by qualified counsel before any reliance.*""")
