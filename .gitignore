@@ -1,0 +1,7 @@
+api_key.txt
+.env
+.streamlit/secrets.toml
+*.db
+*.db-wal
+*.db-shm
+__pycache__/

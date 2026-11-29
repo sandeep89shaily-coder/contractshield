@@ -244,73 +244,14 @@ def redact_personal_information(text: str, findings: List[PIFinding],
 
 def generate_retainer_disclosure(firm_name: str = "[FIRM NAME]",
                                   jurisdiction: str = "Ontario") -> str:
-    """Generate a plain-English retainer disclosure clause.
+    return f"""DEVELOPMENT PREVIEW — NOT A CLIENT RETAINER CLAUSE
 
-    Designed for insertion into a standard client retainer agreement.
-    Addresses PIPEDA consent, purpose limitation, cross-border transfer,
-    and Anthropic's no-training commitment.
-    """
-    return f"""
-USE OF TECHNOLOGY-ASSISTED REVIEW — CLIENT DISCLOSURE
-
-{firm_name} (the "Firm") uses technology-assisted review tools, including
-artificial intelligence ("AI") software, to assist with the review, analysis,
-and drafting of legal documents as part of its professional services.
-
-1. AI-Assisted Document Review. The Firm may use ContractCheck Pro, an
-   AI-assisted contract review tool, to conduct first-pass analysis of
-   contracts and legal documents you provide to the Firm. This tool uses
-   large language model technology provided by Anthropic PBC ("Anthropic"),
-   a U.S.-based artificial intelligence company.
-
-2. How Your Information Is Processed. When a document is submitted for
-   AI-assisted review: (a) the document text is transmitted to Anthropic's
-   application programming interface (API) for processing; (b) the document
-   text is processed in computer memory and is not retained by Anthropic
-   beyond the duration of the processing request, in accordance with
-   Anthropic's commercial API terms; (c) Anthropic does not use documents
-   submitted via its commercial API to train its AI models; and (d) only
-   anonymized analysis metadata (risk assessments, issue summaries) is
-   stored locally on the Firm's systems — verbatim contract text is not
-   retained locally.
-
-3. Cross-Border Transfer. Anthropic's API infrastructure is located in the
-   United States. By authorizing AI-assisted review, you acknowledge that
-   your documents, which may contain personal information, will be
-   transmitted to and processed in the United States. This transfer is
-   subject to U.S. law, which may differ from Canadian privacy law. The
-   Firm remains accountable for the protection of your personal information
-   in accordance with the Personal Information Protection and Electronic
-   Documents Act (Canada) ("PIPEDA") and, where applicable, {jurisdiction}
-   privacy legislation.
-
-4. Personal Information. If the documents you provide contain personal
-   information about identifiable individuals (such as names, addresses,
-   salary information, or other personal details), the Firm will use that
-   information only for the purpose of providing the legal services
-   described in this retainer agreement. You represent that you have
-   authority to provide such personal information to the Firm for this
-   purpose.
-
-5. Consent. By signing this retainer agreement and providing documents to
-   the Firm, you consent to the use of AI-assisted review tools as
-   described above. You may withdraw this consent at any time by notifying
-   the Firm in writing, in which case the Firm will use alternative
-   (non-AI-assisted) review methods, which may affect the timing and cost
-   of services.
-
-6. Human Review. All AI-assisted analysis is reviewed by a qualified lawyer
-   before any advice, recommendation, or work product is provided to you.
-   The AI tool is a productivity aid only and does not replace the
-   professional judgment of the Firm's lawyers.
-
-7. Further Information. For questions about how the Firm handles personal
-   information, please contact the Firm's Privacy Officer at
-   [PRIVACY OFFICER EMAIL]. Anthropic's privacy practices are described at
-   https://www.anthropic.com/policies/privacy.
-
-This disclosure is provided in accordance with the Firm's obligations under
-PIPEDA and the applicable Law Society rules of professional conduct.
+{firm_name} ({jurisdiction}): ContractShield uses DeepSeek's hosted API.
+Only synthetic or public, non-confidential samples may be uploaded in this preview.
+Before any client use, qualified privacy counsel must verify the provider's
+applicable API contract, processing locations, retention, data use, security,
+professional obligations and the firm's authorization and disclosure procedures.
+No zero-retention or compliance assurance is made.
 """.strip()
 
 
