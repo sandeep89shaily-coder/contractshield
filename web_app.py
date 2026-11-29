@@ -33,6 +33,7 @@ if not st.checkbox("I confirm that my sample contains no confidential or persona
 
 from web_review import read_document, review
 from web_model import complete_review
+from web_security import guarded_caller
 from ai_provider import build_client, PROVIDER_DEEPSEEK, DEEPSEEK_MODELS
 
 if not os.environ.get("DEEPSEEK_API_KEY"):
@@ -67,7 +68,7 @@ if st.button("Analyze my contract", type="primary"):
                     raise ValueError("Unsupported configured model.")
                 def caller(system, user, max_tokens):
                     return complete_review(client, model, system, user, max_tokens)
-                st.session_state["web_result"] = review(text, province, role, caller, selected_type)
+                st.session_state["web_result"] = review(text, province, role, guarded_caller(caller), selected_type)
                 st.session_state["review_fingerprint"] = fingerprint
         except Exception as exc:
             import logging
@@ -208,7 +209,7 @@ if result:
                 client = build_client(PROVIDER_DEEPSEEK)
                 model = DEEPSEEK_MODELS["DeepSeek Flash"][PROVIDER_DEEPSEEK]
                 answer = answer_question(read_document(uploaded.name, uploaded.getvalue()), question, context,
-                                         lambda a,b,c: complete_review(client,model,a,b,c))
+                                         guarded_caller(lambda a,b,c: complete_review(client,model,a,b,c)))
                 st.text(answer["answer"])
                 for quote in answer["evidence"]:
                     st.text("Source: "+quote)
@@ -300,7 +301,7 @@ with st.expander("Draft a synthetic commercial agreement"):
         try:
             client=build_client(PROVIDER_DEEPSEEK)
             model=DEEPSEEK_MODELS["DeepSeek Flash"][PROVIDER_DEEPSEEK]
-            draft=generate_sample(draft_type,draft_role,requirements,lambda a,b,c:complete_review(client,model,a,b,c))
+            draft=generate_sample(draft_type,draft_role,requirements,guarded_caller(lambda a,b,c:complete_review(client,model,a,b,c)))
             st.warning(draft["note"])
             st.text(draft["text"])
             for finding in draft["findings"]:
