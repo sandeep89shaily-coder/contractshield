@@ -6,6 +6,16 @@ from web_access import ACCESS
 import streamlit as st
 
 st.set_page_config(page_title="ContractShield Web", page_icon="⚖️", layout="wide")
+st.markdown("""<style>
+.block-container {max-width: 1280px; padding-top: 2rem; padding-bottom: 3rem;}
+[data-testid="stMetric"] {border: 1px solid rgba(128,128,128,.25); border-radius: 12px; padding: 1rem;}
+[data-testid="stSidebar"] [role="radiogroup"] {gap: .35rem;}
+[data-testid="stText"] {white-space: pre-wrap; overflow-wrap: anywhere;}
+@media (max-width: 640px) {
+.block-container {padding-left: 1rem; padding-right: 1rem; padding-top: 1rem;}
+[data-testid="stMetric"] {padding: .65rem;}
+}
+</style>""",unsafe_allow_html=True)
 st.title("ContractShield")
 st.caption("Review. Understand. Negotiate.")
 
@@ -96,6 +106,11 @@ context = result.get("review_context", {}) if result else {}
 st.header(workspace)
 if not result and workspace in ("Dashboard","Review Contract","Ask Your Contract","Financial Intelligence","Negotiation Centre","Export Centre"):
     st.info("Upload a nonconfidential sample in the sidebar and analyze it to begin.")
+    if workspace=="Dashboard":
+        st.subheader("Start your first review")
+        for step in ("1. Upload a readable sample agreement.","2. Select your party and contract type.","3. Analyze, review the findings and export proposed amendments."):
+            st.text(step)
+        st.caption("You can also use Compare Contracts, Draft Agreement and Privacy Centre without an active review.")
 if result and workspace == "Dashboard":
     a,b,c=st.columns(3)
     a.metric("Risk screening indicator",f"{result['risk_indicator']}/100")
@@ -107,9 +122,12 @@ if result and workspace == "Dashboard":
     st.text(result["summary"])
     st.info(result["disclaimer"])
 if result and workspace == "Review Contract":
-    for item in result["issues"]:
+    risk_filter=st.selectbox("Filter recommendations",["All risks","High","Moderate","Low"])
+    for index,item in enumerate(result["issues"],1):
+        if risk_filter!="All risks" and item["risk"].casefold()!=risk_filter.casefold():
+            continue
         st.divider()
-        st.subheader(item["title"])
+        st.subheader(str(index)+". "+item["title"])
         st.caption(f"{item['risk'].upper()} risk | {item['priority'].upper()} priority")
         for title, key in [("Original clause", "quote"), ("Risk explanation", "explanation"), ("Recommended replacement", "replacement"), ("Why this helps", "rationale"), ("Compromise wording", "fallback")]:
             st.markdown("**" + title + "**")
