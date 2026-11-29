@@ -72,6 +72,20 @@ def make_pdf(result):
             add(signal["note"])
     for amount in result.get("amount_signals", []):
         add("Stated amount: " + amount["evidence"] + " (" + amount["currency"] + ")")
+    from web_negotiation import browser_position
+    position = browser_position(result)
+    add("Negotiation priorities", "Heading2")
+    add(position["note"])
+    for group, label in (("must_change","Essential changes"),("strongly_prefer","Preferred changes"),("can_accept","Flexible items")):
+        add(label, "Heading3")
+        for row in position[group]:
+            add(row["clause"])
+            add(row["ask"])
+            if row["fallback"]:
+                add("Potential compromise: " + row["fallback"])
+    for row in position["statutory_review"]:
+        add("Statutory review required: " + row["issue"])
+    add("Flagged, repaired or withheld drafts are excluded from this negotiation view.")
     add("Questions to resolve", "Heading2")
     for question in result["questions"]:
         add(question)
