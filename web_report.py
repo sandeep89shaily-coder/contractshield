@@ -72,6 +72,11 @@ def make_pdf(result):
             add(signal["note"])
     for amount in result.get("amount_signals", []):
         add("Stated amount: " + amount["evidence"] + " (" + amount["currency"] + ")")
+    from web_consequences import consequence_scenarios
+    for scenario in consequence_scenarios(result):
+        add(scenario["scenario"])
+        add(scenario["action"])
+        add(scenario["note"])
     from web_negotiation import browser_position
     position = browser_position(result)
     add("Negotiation priorities", "Heading2")
