@@ -48,7 +48,7 @@ def negotiation_email(result):
     position=browser_position(result)
     lines=["Hello,","","Thank you for sending the agreement. Before proceeding, we would like to discuss the following proposed revisions.",""]
     if position["statutory_review"]:
-        lines.extend(["We also need to obtain advice on the flagged statutory issues before agreeing to revised terms.",""])
+        return ""  # do not export negotiation wording when statutory overlap is unresolved
     count=0
     for group in ("must_change","strongly_prefer"):
         for row in position[group]:
