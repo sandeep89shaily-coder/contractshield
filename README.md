@@ -1,0 +1,3 @@
+# ContractShield — restricted browser preview
+
+Deploy this branch on Streamlit Community Cloud with app.py as the entry point. In Advanced settings > Secrets configure DEEPSEEK_API_KEY and CONTRACTSHIELD_PREVIEW_PASSWORD as quoted TOML strings. Never commit them. Use a strong unique password and restrict hosting access to the developer. No client installations are required. Only synthetic or public non-confidential test contracts; shared storage and legal accuracy are not production-ready. Local server OCR requires packages.txt; cloud OCR is disabled pending privacy review. DeepSeek is accessed via its documented Anthropic-compatible endpoint, not Claude. Costs shown are estimates, not billing totals.
