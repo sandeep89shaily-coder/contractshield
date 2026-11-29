@@ -350,3 +350,31 @@ def test_preview_request_budget():
         access.reserve_request()
     now[0]=3600
     access.reserve_request()
+
+from web_obligations import extract_obligations
+
+def test_obligation_original_offsets_and_periods():
+    text="Sample commercial agreement.\nThe Customer shall pay each invoice within 30 calendar days.\nEither party may terminate upon 60 days of written notice."
+    rows=extract_obligations(text)["items"]
+    assert all(text[r["start"]:r["end"]]==r["evidence"] for r in rows)
+    assert {"30 calendar days","60 days"} <= {t["stated"] for r in rows for t in r["timing"]}
+
+def test_obligation_date_not_calculated():
+    text="Sample agreement for synthetic commercial testing only. The Supplier shall deliver the product by March 31, 2027. Payment must be made within thirty days."
+    timings=[t for r in extract_obligations(text)["items"] for t in r["timing"]]
+    assert any(t["date"]=="2027-03-31" for t in timings)
+    assert any(t["stated"]=="thirty days" and t["date"] is None for t in timings)
+
+def test_obligation_ambiguous_date():
+    text="Sample agreement for synthetic commercial testing only. The Supplier shall deliver the product by 03/04/2027. This is an example."
+    assert any(t["kind"]=="numeric_date_requires_confirmation" and t["date"] is None for r in extract_obligations(text)["items"] for t in r["timing"])
+
+def test_obligation_candidate_limit():
+    result=extract_obligations("The customer shall pay within 30 days.\n"*201)
+    assert len(result["items"])==200 and result["limited"]
+
+def test_commercial_consequence_exact_evidence():
+    from web_consequences import consequence_scenarios
+    quote="The Customer shall pay invoices within 120 days."
+    rows=consequence_scenarios({"issues":[{"title":"Payment","quote":quote}]})
+    assert any(r.get("topic")=="Payment timing" and r.get("evidence")==quote for r in rows)
