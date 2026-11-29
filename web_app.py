@@ -61,7 +61,7 @@ if not os.environ.get("DEEPSEEK_API_KEY"):
     st.error("Analysis service is not configured.")
     st.stop()
 
-workspace=st.sidebar.radio("Workspace",["Dashboard","Review Contract","Ask Your Contract","Financial Intelligence","Negotiation Centre","Compare Contracts","Draft Agreement","Privacy Centre","Export Centre"])
+workspace=st.sidebar.radio("Workspace",["Dashboard","Review Contract","Deadlines and Obligations","Ask Your Contract","Financial Intelligence","Negotiation Centre","Compare Contracts","Draft Agreement","Privacy Centre","Export Centre"])
 with st.sidebar:
     st.markdown("### Active contract")
     uploaded = st.file_uploader("Upload your contract", type=["pdf", "docx", "txt"])
@@ -168,6 +168,18 @@ if result and workspace == "Review Contract":
     for question in result["questions"]:
         st.text(question)
     st.info(result["disclaimer"])
+if result and workspace == "Deadlines and Obligations":
+    obligations=result.get("obligations",{})
+    st.caption(obligations.get("note","Run a new review to extract obligation candidates."))
+    if obligations.get("limited"):
+        st.warning("Candidate limit reached; review the entire agreement.")
+    for row in obligations.get("items",[]):
+        with st.expander(" / ".join(row["topics"])+" — "+row["kind"].replace("_"," ")):
+            st.text(row["evidence"])
+            for timing in row["timing"]:
+                st.text(timing["stated"]+" | "+timing["kind"].replace("_"," ")+( " | "+timing["date"] if timing["date"] else ""))
+    if not obligations.get("items"):
+        st.caption("No candidates displayed; this does not establish that deadlines or obligations are absent.")
 if result and workspace == "Financial Intelligence":
     st.subheader("Financial terms to review")
     for signal in result.get("financial_signals", []):
