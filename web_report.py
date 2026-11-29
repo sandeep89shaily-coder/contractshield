@@ -59,8 +59,9 @@ def make_pdf(result):
     elif audit.get("status") == "unavailable":
         add("Second-pass critique unavailable. Recommendations have not received this additional check.")
     add("Relevant drafting references", "Heading2")
+    from web_authorities import verification_label
     for ref in result.get("drafting_references", []):
-        add(ref["authority"] + " | Checked: " + ref["checked"])
+        add(ref["authority"] + " | " + verification_label(ref) + " | Review date: " + ref["checked"])
         add(ref["note"])
         add(ref["url"])
     add("Financial terms to review", "Heading2")
