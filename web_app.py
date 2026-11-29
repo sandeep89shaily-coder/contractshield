@@ -329,17 +329,22 @@ if result and workspace == "Export Centre":
             st.warning("Word amendment export unavailable for this document.")
     if uploaded and uploaded.name.lower().endswith(".docx"):
         with st.expander("Experimental full-document tracked redline"):
-            st.caption("Exact whole-run edits only. Complex documents are unsupported. Review every amendment and skipped recommendation before use.")
+            st.caption("Exact matches inside simple text runs only. Complex documents are unsupported. Review every amendment and skipped recommendation before use.")
+            from web_redline import amendment_plan
+            eligible,_=amendment_plan(read_document(uploaded.name,uploaded.getvalue()),result)
+            options=[row[0] for row in eligible]
+            selected=st.multiselect("Select recommendations to apply",options,default=options,format_func=lambda i:str(i)+". "+result["issues"][i-1]["title"])
+            selection_key=tuple(sorted(selected))
             if st.button("Prepare full-document redline"):
                 st.session_state.pop("saved_redline",None)
                 try:
                     from web_docx_redline import apply_docx
-                    redline, applied, skipped = apply_docx(uploaded.getvalue(),result)
-                    st.session_state["saved_redline"]=(fingerprint,redline,applied,skipped)
+                    redline, applied, skipped = apply_docx(uploaded.getvalue(),result,selected=selected)
+                    st.session_state["saved_redline"]=((fingerprint,selection_key),redline,applied,skipped)
                 except Exception:
                     st.warning("Full-document export unavailable. Use the amendment schedule instead.")
             saved=st.session_state.get("saved_redline")
-            if saved and saved[0]==fingerprint:
+            if saved and saved[0]==(fingerprint,selection_key):
                 _,redline,applied,skipped=saved
                 st.text("Applied recommendation numbers: "+str(applied))
                 for index,reason in skipped:
