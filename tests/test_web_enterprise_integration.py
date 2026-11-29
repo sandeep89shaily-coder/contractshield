@@ -67,3 +67,42 @@ def test_compare():
     prefix="This agreement contains the following agreed provisions. "*3+"\n"
     changes=compare_versions(prefix+"Payment in 120 days.",prefix+"Payment in 30 days.")
     assert changes==[dict(kind="replace",original="Payment in 120 days.",revised="Payment in 30 days.")]
+
+from web_counteroffer import amendment_status
+from web_negotiation import negotiation_email
+from web_consequences import consequence_scenarios
+
+def test_counteroffer_exact_replacement():
+    prefix="The parties agree to the following commercial provisions. "*3
+    original=prefix+"Payment is due in 120 days."
+    revised=prefix+"Payment is due in 30 days."
+    assert amendment_status(original,revised,result(issue()))[0]["status"]=="proposed_wording_found_review_context"
+
+def test_counteroffer_disappearance_not_acceptance():
+    prefix="The parties agree to the following commercial provisions. "*3
+    assert amendment_status(prefix+"Payment is due in 120 days.",prefix,result(issue()))[0]["status"]=="original_changed_resolution_unconfirmed"
+
+def test_counteroffer_unchanged():
+    original="The parties agree to the following commercial provisions. "*3+"Payment is due in 120 days."
+    assert amendment_status(original,original,result(issue()))[0]["status"]=="original_wording_still_present"
+
+def test_counteroffer_preexisting_proposal():
+    prefix="The parties agree to the following commercial provisions. "*3+"Payment is due in 30 days."
+    assert amendment_status(prefix+"Payment is due in 120 days.",prefix,result(issue()))[0]["status"]=="original_changed_resolution_unconfirmed"
+
+def test_negotiation_email_private_fallback():
+    email=negotiation_email(result(issue()))
+    assert "Payment is due in 30 days." in email
+    assert "Payment is due in 45 days." not in email
+
+def test_negotiation_email_statutory_hold():
+    assert not negotiation_email(result(issue(),rules=[dict(kind="STATUTORY",issue="Check statute")]))
+
+def test_consequence_requires_rule_match():
+    assert not consequence_scenarios(result(issue()))
+    assert not consequence_scenarios(result(issue(),rules=[dict(kind="RISK",issue="Unknown rule")]))
+
+def test_consequence_grounded():
+    rows=consequence_scenarios(result(issue(),rules=[dict(kind="RISK",issue="Deposit holder not named")]))
+    assert rows and rows[0]["source_key"]=="deposit_holder_line_blank"
+    assert "not independently validated" in rows[0]["note"]
