@@ -314,3 +314,39 @@ def test_outbound_detector_failure_blocks(monkeypatch):
     monkeypatch.setattr("web_security.detect_personal_information",fail)
     with pytest.raises(RuntimeError):
         guarded_caller(lambda *args:pytest.fail("Unexpected external transmission"))("Review sample","Sample",1000)
+
+from web_access import PreviewAccess
+
+def test_preview_login_throttle():
+    now=[0]
+    access=PreviewAccess(clock=lambda:now[0])
+    for _ in range(5):
+        assert access.login("wrong","correct")=="denied"
+    assert access.login("correct","correct")=="throttled"
+    now[0]=300
+    assert access.login("correct","correct")=="authorized"
+
+def test_preview_empty_password_denied():
+    assert PreviewAccess().login("","")=="denied"
+
+def test_preview_idle_expiry():
+    access=PreviewAccess(clock=lambda:1800)
+    assert not access.valid_session(0,0)
+    assert access.valid_session(0,1)
+
+def test_preview_absolute_expiry():
+    access=PreviewAccess(clock=lambda:14400)
+    assert not access.valid_session(0,14399)
+
+def test_preview_missing_session():
+    assert not PreviewAccess().valid_session(None,None)
+
+def test_preview_request_budget():
+    now=[0]
+    access=PreviewAccess(clock=lambda:now[0],max_requests=2)
+    access.reserve_request()
+    access.reserve_request()
+    with pytest.raises(ValueError):
+        access.reserve_request()
+    now[0]=3600
+    access.reserve_request()
