@@ -44,6 +44,18 @@ def make_pdf(result):
             add("Evidence: " + finding["quote"])
         if finding["suggestion"]:
             add("Suggested wording: " + finding["suggestion"])
+    add("Relevant drafting references", "Heading2")
+    for ref in result.get("drafting_references", []):
+        add(ref["authority"] + " | Checked: " + ref["checked"])
+        add(ref["note"])
+        add(ref["url"])
+    add("Financial terms to review", "Heading2")
+    for signal in result.get("financial_signals", []):
+        add(signal["evidence"])
+        if "days" in signal:
+            add("Stated payment period: " + str(signal["days"]) + " days")
+        if "note" in signal:
+            add(signal["note"])
     add("Questions to resolve", "Heading2")
     for question in result["questions"]:
         add(question)
