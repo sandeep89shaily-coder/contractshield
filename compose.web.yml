@@ -1,0 +1,17 @@
+services:
+  contractshield:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    ports:
+      - "127.0.0.1:8501:8501"
+    env_file:
+      - ${CONTRACTSHIELD_ENV_FILE:?Set an external preview env file}
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 256
+    mem_limit: 2g
+    cpus: 2
