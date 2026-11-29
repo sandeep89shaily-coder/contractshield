@@ -425,3 +425,33 @@ def test_both_parties_requires_quote():
 def test_both_parties_deduplicates():
     r=dual_perspectives({"review_context":{"role":"Buyer / customer","contract_type":"Supply Agreement"},"issues":[{"quote":"Payment is due within 90 days."}]*2})
     assert len(r["items"])==1
+
+from web_revision_risk import revision_risk
+
+def test_revision_risk_new_and_removed_rules():
+    prefix="Synthetic commercial agreement for testing purposes only. The parties agree to provide services. "
+    original=prefix+"Payment is due in 120 days."
+    revised=prefix+"Payment is due in 30 days."
+    review=result(issue())
+    review["review_context"]={"province":"Ontario","role":"Seller / supplier","contract_type":"Master Services Agreement"}
+    def scanner(t,c):
+        return [{"issue":"Payment period","kind":"RISK","risk":"HIGH","quote":t[len(prefix):]}]
+    r=revision_risk(original,revised,review,scanner)
+    assert r["new_or_changed_rules"][0]["quote"]=="Payment is due in 30 days."
+    assert r["no_longer_matching_rules"][0]["quote"]=="Payment is due in 120 days."
+    assert r["tracked"][0]["status"]=="proposed_wording_found_review_context"
+
+def test_revision_risk_identical_document():
+    t="Synthetic commercial agreement for testing purposes only. The parties agree to provide services. Payment is due in 120 days."
+    review=result(issue())
+    review["review_context"]={"province":"Ontario","role":"Seller / supplier","contract_type":"Master Services Agreement"}
+    r=revision_risk(t,t,review,lambda t,c:[])
+    assert not r["new_or_changed_rules"] and not r["new_or_changed_conflicts"]
+    assert r["changed_blocks"]==0
+
+def test_revision_new_conflict():
+    t="Synthetic commercial agreement for testing purposes only. The parties agree to provide services.\nPayment is due in 120 days."
+    review=result(issue())
+    review["review_context"]={"province":"Ontario","role":"Seller / supplier","contract_type":"Master Services Agreement"}
+    r=revision_risk(t,t+"\nPayment is due in 30 days.",review,lambda t,c:[])
+    assert r["new_or_changed_conflicts"][0]["topic"]=="Payment period"
