@@ -106,3 +106,54 @@ def test_consequence_grounded():
     rows=consequence_scenarios(result(issue(),rules=[dict(kind="RISK",issue="Deposit holder not named")]))
     assert rows and rows[0]["source_key"]=="deposit_holder_line_blank"
     assert "not independently validated" in rows[0]["note"]
+
+import pytest
+from web_questions import answer_question
+from web_bilingual import compare_languages
+from web_drafting import generate_sample
+
+def test_question_exact_evidence(monkeypatch):
+    monkeypatch.setattr("web_questions.detect_personal_information",lambda t: [])
+    source="The supplier provides services under this agreement. "*3+"Payment is due in 30 days."
+    r=answer_question(source,"When is payment due?",{"province":"Ontario","role":"Seller / supplier"},
+                      lambda *a:'{"status":"answered","answer":"30 days","evidence":["Payment is due in 30 days."]}')
+    assert r["status"]=="answered"
+
+def test_question_invented_evidence(monkeypatch):
+    monkeypatch.setattr("web_questions.detect_personal_information",lambda t: [])
+    with pytest.raises(ValueError):
+        answer_question("The supplier provides services under this agreement. "*3,"When is payment due?",
+                        {"province":"Ontario","role":"Seller / supplier"},
+                        lambda *a:'{"status":"answered","answer":"30 days","evidence":["Payment is due in 30 days."]}')
+
+def test_question_insufficient_evidence(monkeypatch):
+    monkeypatch.setattr("web_questions.detect_personal_information",lambda t: [])
+    r=answer_question("The supplier provides services under this agreement. "*3,"When is payment due?",
+                      {"province":"Ontario","role":"Seller / supplier"},
+                      lambda *a:'{"status":"insufficient_evidence","answer":"An unsupported answer","evidence":[]}')
+    assert "does not establish" in r["answer"]
+
+def test_question_privacy_blocks_api(monkeypatch):
+    monkeypatch.setattr("web_questions.detect_personal_information",lambda t: [object()])
+    with pytest.raises(ValueError):
+        answer_question("The supplier provides services under this agreement. "*3,"Question",
+                        {"province":"Ontario","role":"Seller / supplier"},lambda *a:pytest.fail("Unexpected API call"))
+
+def test_bilingual_limit():
+    with pytest.raises(ValueError):
+        compare_languages("short","short")
+
+def test_bilingual_disclosure():
+    en="1. The supplier shall provide services under the agreement. Payment is due in 30 days. The parties agree to the following provisions."
+    fr="1. Le fournisseur fournit les services en vertu du contrat. Le paiement est dû dans 60 jours. Les parties acceptent les dispositions suivantes."
+    r=compare_languages(en,fr)
+    assert "No semantic equivalence" in r["note"]
+
+def test_draft_restricted_type():
+    with pytest.raises(ValueError):
+        generate_sample("Employment Agreement","Employer","Sample",lambda *a:pytest.fail("Unexpected API call"))
+
+def test_draft_privacy_blocks_api(monkeypatch):
+    monkeypatch.setattr("web_drafting.detect_personal_information",lambda t: [object()])
+    with pytest.raises(ValueError):
+        generate_sample("Supply Agreement","Seller / supplier","Sample",lambda *a:pytest.fail("Unexpected API call"))
