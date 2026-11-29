@@ -62,17 +62,15 @@ if st.button("Analyze my contract", type="primary"):
                 if model not in {v[PROVIDER_DEEPSEEK] for v in DEEPSEEK_MODELS.values()}:
                     raise ValueError("Unsupported configured model.")
                 def caller(system, user, max_tokens):
-                    response = client.messages.create(model=model, system=system, max_tokens=max_tokens, messages=[{"role": "user", "content": user}])
-                    if getattr(response, "stop_reason", None) != "end_turn":
-                        raise ValueError("Incomplete model response.")
-                    return "".join(getattr(block, "text", "") for block in response.content)
+                    from web_model import complete_review
+                    return complete_review(client, model, system, user, max_tokens)
                 st.session_state["web_result"] = review(text, province, role, caller)
                 st.session_state["review_fingerprint"] = fingerprint
         except Exception as exc:
             import logging
             status = getattr(exc, "status_code", None)
             logging.getLogger("contractshield.web").warning("Review failed: type=%s status=%s", type(exc).__name__, status)
-            safe_messages = ["Upload a nonempty file of at most 10 MB.","PDF exceeds the 60-page preview limit.","At least one page has insufficient readable text. Upload a complete text PDF or DOCX; scanned PDFs are not supported yet.","DOCX expands beyond the preview limit.","DOCX contains images or embedded files; provide a complete text-only version.","Supported files: PDF, DOCX and TXT.","Document must contain 100–60,000 readable characters. No truncation is performed.","This preview supports Ontario only.","Specify which party you represent.","Document exceeds preview limits or is unreadable.","Potential personal information detected. Use an anonymized synthetic sample.","Invalid model output; no completed review generated.","Invalid questions in model output.","Invalid clause recommendation.","Incomplete clause recommendation.","Model quoted text not present in the contract.","Invalid risk or priority.","Duplicate clause recommendation.","Unsupported configured model.","Incomplete model response."]
+            safe_messages = ["Upload a nonempty file of at most 10 MB.","PDF exceeds the 60-page preview limit.","At least one page has insufficient readable text. Upload a complete text PDF or DOCX; scanned PDFs are not supported yet.","DOCX expands beyond the preview limit.","DOCX contains images or embedded files; provide a complete text-only version.","Supported files: PDF, DOCX and TXT.","Document must contain 100–60,000 readable characters. No truncation is performed.","This preview supports Ontario only.","Specify which party you represent.","Document exceeds preview limits or is unreadable.","Potential personal information detected. Use an anonymized synthetic sample.","Invalid model output; no completed review generated.","Invalid questions in model output.","Invalid clause recommendation.","Incomplete clause recommendation.","Model quoted text not present in the contract.","Invalid risk or priority.","Duplicate clause recommendation.","Unsupported configured model.","Incomplete model response.", "Model declined the request.", "Unexpected model completion status.", "Model returned no final answer.", "Model exceeded the output budget after retry."]
             detail = str(exc) if type(exc) is ValueError and str(exc) in safe_messages else ""
             st.error(f"Review failed. Diagnostic: {type(exc).__name__}" + (f" (HTTP {status})" if isinstance(status, int) else "") + (f": {detail}" if detail else "") + ". No completed review generated.")
 
