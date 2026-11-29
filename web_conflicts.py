@@ -6,7 +6,7 @@ from itertools import combinations
 PATTERNS={
     "Payment period":r"\b(?:payment is due|invoices? (?:shall|must|will) be paid)\s+(?:within|in)\s+(\d{1,4})\s+(?:(calendar|business|working)\s+)?days\b",
     "Termination notice":r"\b(?:either party|each party)\s+may terminate\s+(?:this agreement\s+)?(?:upon|on|with)\s+(\d{1,4})\s+(?:(calendar|business|working)\s+)?days?\s+(?:of\s+)?(?:written\s+)?notice\b",
-    "Aggregate liability cap":r"\baggregate liability\s+(?:shall not exceed|is limited to|shall be capped at)\s+(CAD\s*\$|USD\s*\$|\$)\s*(\d{1,3}(?:,\d{3})+|\d+)(?![\d,.])",
+    "Aggregate liability cap":r"\baggregate liability\s+(?:shall not exceed|is limited to|shall be capped at)\s+(CAD\s*\$|USD\s*\$|\$)\s*(\d{1,3}(?:,\d{3})+|\d+)(?![\d,]|\.\d)",
     "Confidentiality survival":r"\bconfidentiality obligations\s+(?:shall|will) survive\s+(?:termination\s+)?for\s+(\d{1,4})\s+(years?|months?)\b",
 }
 NOTE="Potential inconsistency only. Confirm parties, scope, triggering events, exceptions, amendments and order of precedence; different terms may legitimately coexist."
