@@ -216,6 +216,22 @@ if result:
             st.caption("Review-only amendment schedule, not an edited original contract. Unmatched and restricted recommendations are listed separately.")
         except Exception:
             st.warning("Word amendment export unavailable for this document.")
+    if uploaded and uploaded.name.lower().endswith(".docx"):
+        with st.expander("Experimental full-document tracked redline"):
+            st.caption("Exact whole-run edits only. Complex documents are unsupported. Review every amendment and skipped recommendation before use.")
+            if st.button("Prepare full-document redline"):
+                try:
+                    from web_docx_redline import apply_docx
+                    redline, applied, skipped = apply_docx(uploaded.getvalue(),result)
+                    st.text("Applied recommendation numbers: "+str(applied))
+                    for index,reason in skipped:
+                        st.text(str(index)+": "+reason)
+                    if redline:
+                        st.download_button("Download review-only redlined copy",redline,"review-only-redline.docx","application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+                    else:
+                        st.caption("No amendments met the exact-match criteria.")
+                except Exception:
+                    st.warning("Full-document export unavailable. Use the amendment schedule instead.")
     import json
     st.download_button("Download review (JSON)", json.dumps(result, ensure_ascii=False, indent=2), "contract-review.json", "application/json")
     if st.button("Clear review"):
