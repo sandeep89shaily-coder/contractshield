@@ -58,13 +58,13 @@ def review(text, province, role, caller, contract_type=''):
     import pipeda_compliance
     if province != "Ontario":
         raise ValueError("This preview supports Ontario only.")
-    if not isinstance(role, str) or not role.strip():
+    if not isinstance(role, str) or not role.strip() or len(role)>100:
         raise ValueError("Specify which party you represent.")
     if not 100 <= len(text.strip()) <= MAX_CHARS:
         raise ValueError("Document exceeds preview limits or is unreadable.")
     # Preview accepts only nonconfidential samples. Even then, fail closed
     # on detected sensitive patterns rather than rely on partial redaction.
-    if pipeda_compliance.detect_personal_information(text):
+    if pipeda_compliance.detect_personal_information(text+"\n"+role):
         raise ValueError("Potential personal information detected. Use an anonymized synthetic sample.")
     selected_type, type_source = select_type(text, contract_type)
     scan = CoreService().scan(text, contract_type=selected_type, province=province, client_role=role)
