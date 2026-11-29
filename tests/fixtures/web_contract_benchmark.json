@@ -1,0 +1,1002 @@
+[
+  {
+    "id": "SYN-001",
+    "contract_type": "Employment Agreement",
+    "role": "Employer",
+    "province": "Ontario",
+    "text": "EMPLOYMENT AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The employee waives all statutory overtime rights.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The employee waives all statutory overtime rights.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-002",
+    "contract_type": "Employment Agreement",
+    "role": "Employee",
+    "province": "Ontario",
+    "text": "EMPLOYMENT AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The employee shall not compete with the employer for two years.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The employee shall not compete with the employer for two years.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-003",
+    "contract_type": "Employment Agreement",
+    "role": "Employer",
+    "province": "Ontario",
+    "text": "EMPLOYMENT AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The employer may terminate employment without notice or payment.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The employer may terminate employment without notice or payment.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-004",
+    "contract_type": "Employment Agreement",
+    "role": "Employee",
+    "province": "Ontario",
+    "text": "EMPLOYMENT AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The employee waives all statutory overtime rights.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The employee waives all statutory overtime rights.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-005",
+    "contract_type": "Employment Agreement",
+    "role": "Employer",
+    "province": "Ontario",
+    "text": "EMPLOYMENT AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The employee shall not compete with the employer for two years.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The employee shall not compete with the employer for two years.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-006",
+    "contract_type": "Employment Agreement",
+    "role": "Employee",
+    "province": "Ontario",
+    "text": "EMPLOYMENT AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The employer may terminate employment without notice or payment.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The employer may terminate employment without notice or payment.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-007",
+    "contract_type": "Employment Agreement",
+    "role": "Employer",
+    "province": "Ontario",
+    "text": "EMPLOYMENT AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The employee waives all statutory overtime rights.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The employee waives all statutory overtime rights.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-008",
+    "contract_type": "Employment Agreement",
+    "role": "Employee",
+    "province": "Ontario",
+    "text": "EMPLOYMENT AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The employee shall not compete with the employer for two years.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The employee shall not compete with the employer for two years.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-009",
+    "contract_type": "Employment Agreement",
+    "role": "Employer",
+    "province": "Ontario",
+    "text": "EMPLOYMENT AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The employer may terminate employment without notice or payment.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The employer may terminate employment without notice or payment.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-010",
+    "contract_type": "Employment Agreement",
+    "role": "Employee",
+    "province": "Ontario",
+    "text": "EMPLOYMENT AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The employee waives all statutory overtime rights.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The employee waives all statutory overtime rights.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-011",
+    "contract_type": "Employment Agreement",
+    "role": "Employer",
+    "province": "Ontario",
+    "text": "EMPLOYMENT AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The employee shall not compete with the employer for two years.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The employee shall not compete with the employer for two years.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-012",
+    "contract_type": "Employment Agreement",
+    "role": "Employee",
+    "province": "Ontario",
+    "text": "EMPLOYMENT AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The employer may terminate employment without notice or payment.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The employer may terminate employment without notice or payment.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-013",
+    "contract_type": "Employment Agreement",
+    "role": "Employer",
+    "province": "Ontario",
+    "text": "EMPLOYMENT AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The employee waives all statutory overtime rights.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The employee waives all statutory overtime rights.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-014",
+    "contract_type": "Employment Agreement",
+    "role": "Employee",
+    "province": "Ontario",
+    "text": "EMPLOYMENT AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The employee shall not compete with the employer for two years.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The employee shall not compete with the employer for two years.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-015",
+    "contract_type": "Employment Agreement",
+    "role": "Employer",
+    "province": "Ontario",
+    "text": "EMPLOYMENT AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The employer may terminate employment without notice or payment.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The employer may terminate employment without notice or payment.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-016",
+    "contract_type": "Residential Tenancy Agreement",
+    "role": "Landlord",
+    "province": "Ontario",
+    "text": "RESIDENTIAL TENANCY AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The tenant shall not keep pets.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The tenant shall not keep pets.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-017",
+    "contract_type": "Residential Tenancy Agreement",
+    "role": "Tenant",
+    "province": "Ontario",
+    "text": "RESIDENTIAL TENANCY AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The tenant shall pay a refundable damage deposit.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The tenant shall pay a refundable damage deposit.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-018",
+    "contract_type": "Residential Tenancy Agreement",
+    "role": "Landlord",
+    "province": "Ontario",
+    "text": "RESIDENTIAL TENANCY AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. All remaining rent becomes immediately due on default.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "All remaining rent becomes immediately due on default.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-019",
+    "contract_type": "Residential Tenancy Agreement",
+    "role": "Tenant",
+    "province": "Ontario",
+    "text": "RESIDENTIAL TENANCY AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The tenant shall not keep pets.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The tenant shall not keep pets.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-020",
+    "contract_type": "Residential Tenancy Agreement",
+    "role": "Landlord",
+    "province": "Ontario",
+    "text": "RESIDENTIAL TENANCY AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The tenant shall pay a refundable damage deposit.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The tenant shall pay a refundable damage deposit.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-021",
+    "contract_type": "Residential Tenancy Agreement",
+    "role": "Tenant",
+    "province": "Ontario",
+    "text": "RESIDENTIAL TENANCY AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. All remaining rent becomes immediately due on default.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "All remaining rent becomes immediately due on default.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-022",
+    "contract_type": "Residential Tenancy Agreement",
+    "role": "Landlord",
+    "province": "Ontario",
+    "text": "RESIDENTIAL TENANCY AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The tenant shall not keep pets.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The tenant shall not keep pets.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-023",
+    "contract_type": "Residential Tenancy Agreement",
+    "role": "Tenant",
+    "province": "Ontario",
+    "text": "RESIDENTIAL TENANCY AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The tenant shall pay a refundable damage deposit.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The tenant shall pay a refundable damage deposit.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-024",
+    "contract_type": "Residential Tenancy Agreement",
+    "role": "Landlord",
+    "province": "Ontario",
+    "text": "RESIDENTIAL TENANCY AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. All remaining rent becomes immediately due on default.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "All remaining rent becomes immediately due on default.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-025",
+    "contract_type": "Residential Tenancy Agreement",
+    "role": "Tenant",
+    "province": "Ontario",
+    "text": "RESIDENTIAL TENANCY AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The tenant shall not keep pets.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The tenant shall not keep pets.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-026",
+    "contract_type": "Residential Tenancy Agreement",
+    "role": "Landlord",
+    "province": "Ontario",
+    "text": "RESIDENTIAL TENANCY AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The tenant shall pay a refundable damage deposit.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The tenant shall pay a refundable damage deposit.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-027",
+    "contract_type": "Residential Tenancy Agreement",
+    "role": "Tenant",
+    "province": "Ontario",
+    "text": "RESIDENTIAL TENANCY AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. All remaining rent becomes immediately due on default.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "All remaining rent becomes immediately due on default.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-028",
+    "contract_type": "Residential Tenancy Agreement",
+    "role": "Landlord",
+    "province": "Ontario",
+    "text": "RESIDENTIAL TENANCY AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The tenant shall not keep pets.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The tenant shall not keep pets.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-029",
+    "contract_type": "Residential Tenancy Agreement",
+    "role": "Tenant",
+    "province": "Ontario",
+    "text": "RESIDENTIAL TENANCY AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The tenant shall pay a refundable damage deposit.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The tenant shall pay a refundable damage deposit.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-030",
+    "contract_type": "Residential Tenancy Agreement",
+    "role": "Landlord",
+    "province": "Ontario",
+    "text": "RESIDENTIAL TENANCY AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. All remaining rent becomes immediately due on default.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "All remaining rent becomes immediately due on default.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-031",
+    "contract_type": "Commercial Lease",
+    "role": "Landlord",
+    "province": "Ontario",
+    "text": "COMMERCIAL LEASE\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The tenant shall pay all structural repair costs.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The tenant shall pay all structural repair costs.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-032",
+    "contract_type": "Commercial Lease",
+    "role": "Tenant",
+    "province": "Ontario",
+    "text": "COMMERCIAL LEASE\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The landlord may relocate the tenant without compensation.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The landlord may relocate the tenant without compensation.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-033",
+    "contract_type": "Commercial Lease",
+    "role": "Landlord",
+    "province": "Ontario",
+    "text": "COMMERCIAL LEASE\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The landlord may increase additional rent without supporting statements.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The landlord may increase additional rent without supporting statements.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-034",
+    "contract_type": "Commercial Lease",
+    "role": "Tenant",
+    "province": "Ontario",
+    "text": "COMMERCIAL LEASE\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The tenant shall pay all structural repair costs.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The tenant shall pay all structural repair costs.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-035",
+    "contract_type": "Commercial Lease",
+    "role": "Landlord",
+    "province": "Ontario",
+    "text": "COMMERCIAL LEASE\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The landlord may relocate the tenant without compensation.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The landlord may relocate the tenant without compensation.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-036",
+    "contract_type": "Commercial Lease",
+    "role": "Tenant",
+    "province": "Ontario",
+    "text": "COMMERCIAL LEASE\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The landlord may increase additional rent without supporting statements.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The landlord may increase additional rent without supporting statements.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-037",
+    "contract_type": "Commercial Lease",
+    "role": "Landlord",
+    "province": "Ontario",
+    "text": "COMMERCIAL LEASE\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The tenant shall pay all structural repair costs.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The tenant shall pay all structural repair costs.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-038",
+    "contract_type": "Commercial Lease",
+    "role": "Tenant",
+    "province": "Ontario",
+    "text": "COMMERCIAL LEASE\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The landlord may relocate the tenant without compensation.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The landlord may relocate the tenant without compensation.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-039",
+    "contract_type": "Commercial Lease",
+    "role": "Landlord",
+    "province": "Ontario",
+    "text": "COMMERCIAL LEASE\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The landlord may increase additional rent without supporting statements.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The landlord may increase additional rent without supporting statements.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-040",
+    "contract_type": "Commercial Lease",
+    "role": "Tenant",
+    "province": "Ontario",
+    "text": "COMMERCIAL LEASE\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The tenant shall pay all structural repair costs.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The tenant shall pay all structural repair costs.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-041",
+    "contract_type": "Purchase Agreement",
+    "role": "Seller / supplier",
+    "province": "Ontario",
+    "text": "PURCHASE AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The purchaser waives all inspection conditions.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The purchaser waives all inspection conditions.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-042",
+    "contract_type": "Purchase Agreement",
+    "role": "Buyer / customer",
+    "province": "Ontario",
+    "text": "PURCHASE AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The vendor may extend closing without limit.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The vendor may extend closing without limit.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-043",
+    "contract_type": "Purchase Agreement",
+    "role": "Seller / supplier",
+    "province": "Ontario",
+    "text": "PURCHASE AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The deposit is forfeited on any breach by the purchaser.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The deposit is forfeited on any breach by the purchaser.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-044",
+    "contract_type": "Purchase Agreement",
+    "role": "Buyer / customer",
+    "province": "Ontario",
+    "text": "PURCHASE AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The purchaser waives all inspection conditions.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The purchaser waives all inspection conditions.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-045",
+    "contract_type": "Purchase Agreement",
+    "role": "Seller / supplier",
+    "province": "Ontario",
+    "text": "PURCHASE AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The vendor may extend closing without limit.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The vendor may extend closing without limit.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-046",
+    "contract_type": "Purchase Agreement",
+    "role": "Buyer / customer",
+    "province": "Ontario",
+    "text": "PURCHASE AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The deposit is forfeited on any breach by the purchaser.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The deposit is forfeited on any breach by the purchaser.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-047",
+    "contract_type": "Purchase Agreement",
+    "role": "Seller / supplier",
+    "province": "Ontario",
+    "text": "PURCHASE AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The purchaser waives all inspection conditions.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The purchaser waives all inspection conditions.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-048",
+    "contract_type": "Purchase Agreement",
+    "role": "Buyer / customer",
+    "province": "Ontario",
+    "text": "PURCHASE AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The vendor may extend closing without limit.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The vendor may extend closing without limit.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-049",
+    "contract_type": "Purchase Agreement",
+    "role": "Seller / supplier",
+    "province": "Ontario",
+    "text": "PURCHASE AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The deposit is forfeited on any breach by the purchaser.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The deposit is forfeited on any breach by the purchaser.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-050",
+    "contract_type": "Purchase Agreement",
+    "role": "Buyer / customer",
+    "province": "Ontario",
+    "text": "PURCHASE AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The purchaser waives all inspection conditions.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The purchaser waives all inspection conditions.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-051",
+    "contract_type": "Purchase Agreement",
+    "role": "Seller / supplier",
+    "province": "Ontario",
+    "text": "PURCHASE AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The vendor may extend closing without limit.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The vendor may extend closing without limit.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-052",
+    "contract_type": "Purchase Agreement",
+    "role": "Buyer / customer",
+    "province": "Ontario",
+    "text": "PURCHASE AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The deposit is forfeited on any breach by the purchaser.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The deposit is forfeited on any breach by the purchaser.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-053",
+    "contract_type": "Purchase Agreement",
+    "role": "Seller / supplier",
+    "province": "Ontario",
+    "text": "PURCHASE AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The purchaser waives all inspection conditions.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The purchaser waives all inspection conditions.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-054",
+    "contract_type": "Purchase Agreement",
+    "role": "Buyer / customer",
+    "province": "Ontario",
+    "text": "PURCHASE AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The vendor may extend closing without limit.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The vendor may extend closing without limit.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-055",
+    "contract_type": "Purchase Agreement",
+    "role": "Seller / supplier",
+    "province": "Ontario",
+    "text": "PURCHASE AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The deposit is forfeited on any breach by the purchaser.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The deposit is forfeited on any breach by the purchaser.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-056",
+    "contract_type": "Master Services Agreement",
+    "role": "Buyer / customer",
+    "province": "Ontario",
+    "text": "MASTER SERVICES AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The Supplier accepts unlimited liability for all losses.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The Supplier accepts unlimited liability for all losses.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-057",
+    "contract_type": "Master Services Agreement",
+    "role": "Seller / supplier",
+    "province": "Ontario",
+    "text": "MASTER SERVICES AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. Payment shall be made within 120 days of invoice.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "Payment shall be made within 120 days of invoice.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-058",
+    "contract_type": "Master Services Agreement",
+    "role": "Buyer / customer",
+    "province": "Ontario",
+    "text": "MASTER SERVICES AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The Customer may change the scope without additional payment.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The Customer may change the scope without additional payment.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-059",
+    "contract_type": "Master Services Agreement",
+    "role": "Seller / supplier",
+    "province": "Ontario",
+    "text": "MASTER SERVICES AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The Supplier accepts unlimited liability for all losses.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The Supplier accepts unlimited liability for all losses.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-060",
+    "contract_type": "Master Services Agreement",
+    "role": "Buyer / customer",
+    "province": "Ontario",
+    "text": "MASTER SERVICES AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. Payment shall be made within 120 days of invoice.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "Payment shall be made within 120 days of invoice.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-061",
+    "contract_type": "Master Services Agreement",
+    "role": "Seller / supplier",
+    "province": "Ontario",
+    "text": "MASTER SERVICES AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The Customer may change the scope without additional payment.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The Customer may change the scope without additional payment.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-062",
+    "contract_type": "Master Services Agreement",
+    "role": "Buyer / customer",
+    "province": "Ontario",
+    "text": "MASTER SERVICES AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The Supplier accepts unlimited liability for all losses.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The Supplier accepts unlimited liability for all losses.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-063",
+    "contract_type": "Master Services Agreement",
+    "role": "Seller / supplier",
+    "province": "Ontario",
+    "text": "MASTER SERVICES AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. Payment shall be made within 120 days of invoice.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "Payment shall be made within 120 days of invoice.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-064",
+    "contract_type": "Master Services Agreement",
+    "role": "Buyer / customer",
+    "province": "Ontario",
+    "text": "MASTER SERVICES AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The Customer may change the scope without additional payment.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The Customer may change the scope without additional payment.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-065",
+    "contract_type": "Master Services Agreement",
+    "role": "Seller / supplier",
+    "province": "Ontario",
+    "text": "MASTER SERVICES AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The Supplier accepts unlimited liability for all losses.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The Supplier accepts unlimited liability for all losses.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-066",
+    "contract_type": "Master Services Agreement",
+    "role": "Buyer / customer",
+    "province": "Ontario",
+    "text": "MASTER SERVICES AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. Payment shall be made within 120 days of invoice.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "Payment shall be made within 120 days of invoice.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-067",
+    "contract_type": "Master Services Agreement",
+    "role": "Seller / supplier",
+    "province": "Ontario",
+    "text": "MASTER SERVICES AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The Customer may change the scope without additional payment.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The Customer may change the scope without additional payment.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-068",
+    "contract_type": "Master Services Agreement",
+    "role": "Buyer / customer",
+    "province": "Ontario",
+    "text": "MASTER SERVICES AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The Supplier accepts unlimited liability for all losses.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The Supplier accepts unlimited liability for all losses.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-069",
+    "contract_type": "Master Services Agreement",
+    "role": "Seller / supplier",
+    "province": "Ontario",
+    "text": "MASTER SERVICES AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. Payment shall be made within 120 days of invoice.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "Payment shall be made within 120 days of invoice.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-070",
+    "contract_type": "Master Services Agreement",
+    "role": "Buyer / customer",
+    "province": "Ontario",
+    "text": "MASTER SERVICES AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The Customer may change the scope without additional payment.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The Customer may change the scope without additional payment.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-071",
+    "contract_type": "Non-Disclosure Agreement",
+    "role": "Receiving party",
+    "province": "Ontario",
+    "text": "NON-DISCLOSURE AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. Confidential information includes information already in the public domain.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "Confidential information includes information already in the public domain.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-072",
+    "contract_type": "Non-Disclosure Agreement",
+    "role": "Disclosing party",
+    "province": "Ontario",
+    "text": "NON-DISCLOSURE AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The receiving party has no confidentiality obligations after termination.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The receiving party has no confidentiality obligations after termination.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-073",
+    "contract_type": "Non-Disclosure Agreement",
+    "role": "Receiving party",
+    "province": "Ontario",
+    "text": "NON-DISCLOSURE AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The receiving party shall pay unlimited damages for any disclosure.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The receiving party shall pay unlimited damages for any disclosure.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-074",
+    "contract_type": "Non-Disclosure Agreement",
+    "role": "Disclosing party",
+    "province": "Ontario",
+    "text": "NON-DISCLOSURE AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. Confidential information includes information already in the public domain.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "Confidential information includes information already in the public domain.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-075",
+    "contract_type": "Non-Disclosure Agreement",
+    "role": "Receiving party",
+    "province": "Ontario",
+    "text": "NON-DISCLOSURE AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The receiving party has no confidentiality obligations after termination.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The receiving party has no confidentiality obligations after termination.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-076",
+    "contract_type": "Non-Disclosure Agreement",
+    "role": "Disclosing party",
+    "province": "Ontario",
+    "text": "NON-DISCLOSURE AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The receiving party shall pay unlimited damages for any disclosure.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The receiving party shall pay unlimited damages for any disclosure.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-077",
+    "contract_type": "Non-Disclosure Agreement",
+    "role": "Receiving party",
+    "province": "Ontario",
+    "text": "NON-DISCLOSURE AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. Confidential information includes information already in the public domain.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "Confidential information includes information already in the public domain.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-078",
+    "contract_type": "Non-Disclosure Agreement",
+    "role": "Disclosing party",
+    "province": "Ontario",
+    "text": "NON-DISCLOSURE AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The receiving party has no confidentiality obligations after termination.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The receiving party has no confidentiality obligations after termination.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-079",
+    "contract_type": "Non-Disclosure Agreement",
+    "role": "Receiving party",
+    "province": "Ontario",
+    "text": "NON-DISCLOSURE AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The receiving party shall pay unlimited damages for any disclosure.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The receiving party shall pay unlimited damages for any disclosure.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-080",
+    "contract_type": "Non-Disclosure Agreement",
+    "role": "Disclosing party",
+    "province": "Ontario",
+    "text": "NON-DISCLOSURE AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. Confidential information includes information already in the public domain.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "Confidential information includes information already in the public domain.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-081",
+    "contract_type": "Supply Agreement",
+    "role": "Buyer / customer",
+    "province": "Ontario",
+    "text": "SUPPLY AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The buyer may cancel accepted purchase orders without compensation.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The buyer may cancel accepted purchase orders without compensation.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-082",
+    "contract_type": "Supply Agreement",
+    "role": "Seller / supplier",
+    "province": "Ontario",
+    "text": "SUPPLY AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The supplier bears all risk of loss after delivery.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The supplier bears all risk of loss after delivery.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-083",
+    "contract_type": "Supply Agreement",
+    "role": "Buyer / customer",
+    "province": "Ontario",
+    "text": "SUPPLY AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. Payment shall be made within 120 days of invoice.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "Payment shall be made within 120 days of invoice.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-084",
+    "contract_type": "Supply Agreement",
+    "role": "Seller / supplier",
+    "province": "Ontario",
+    "text": "SUPPLY AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The buyer may cancel accepted purchase orders without compensation.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The buyer may cancel accepted purchase orders without compensation.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-085",
+    "contract_type": "Supply Agreement",
+    "role": "Buyer / customer",
+    "province": "Ontario",
+    "text": "SUPPLY AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The supplier bears all risk of loss after delivery.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The supplier bears all risk of loss after delivery.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-086",
+    "contract_type": "Supply Agreement",
+    "role": "Seller / supplier",
+    "province": "Ontario",
+    "text": "SUPPLY AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. Payment shall be made within 120 days of invoice.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "Payment shall be made within 120 days of invoice.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-087",
+    "contract_type": "Supply Agreement",
+    "role": "Buyer / customer",
+    "province": "Ontario",
+    "text": "SUPPLY AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The buyer may cancel accepted purchase orders without compensation.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The buyer may cancel accepted purchase orders without compensation.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-088",
+    "contract_type": "Supply Agreement",
+    "role": "Seller / supplier",
+    "province": "Ontario",
+    "text": "SUPPLY AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The supplier bears all risk of loss after delivery.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The supplier bears all risk of loss after delivery.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-089",
+    "contract_type": "Supply Agreement",
+    "role": "Buyer / customer",
+    "province": "Ontario",
+    "text": "SUPPLY AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. Payment shall be made within 120 days of invoice.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "Payment shall be made within 120 days of invoice.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-090",
+    "contract_type": "Supply Agreement",
+    "role": "Seller / supplier",
+    "province": "Ontario",
+    "text": "SUPPLY AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The buyer may cancel accepted purchase orders without compensation.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The buyer may cancel accepted purchase orders without compensation.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-091",
+    "contract_type": "Independent Contractor Agreement",
+    "role": "Customer",
+    "province": "Ontario",
+    "text": "INDEPENDENT CONTRACTOR AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The contractor shall perform additional work without compensation.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The contractor shall perform additional work without compensation.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-092",
+    "contract_type": "Independent Contractor Agreement",
+    "role": "Contractor",
+    "province": "Ontario",
+    "text": "INDEPENDENT CONTRACTOR AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The customer may terminate without paying accrued fees.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The customer may terminate without paying accrued fees.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-093",
+    "contract_type": "Independent Contractor Agreement",
+    "role": "Customer",
+    "province": "Ontario",
+    "text": "INDEPENDENT CONTRACTOR AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The contractor assigns all pre-existing intellectual property to the customer.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The contractor assigns all pre-existing intellectual property to the customer.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-094",
+    "contract_type": "Independent Contractor Agreement",
+    "role": "Contractor",
+    "province": "Ontario",
+    "text": "INDEPENDENT CONTRACTOR AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The contractor shall perform additional work without compensation.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The contractor shall perform additional work without compensation.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-095",
+    "contract_type": "Independent Contractor Agreement",
+    "role": "Customer",
+    "province": "Ontario",
+    "text": "INDEPENDENT CONTRACTOR AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The customer may terminate without paying accrued fees.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The customer may terminate without paying accrued fees.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-096",
+    "contract_type": "Independent Contractor Agreement",
+    "role": "Contractor",
+    "province": "Ontario",
+    "text": "INDEPENDENT CONTRACTOR AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The contractor assigns all pre-existing intellectual property to the customer.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The contractor assigns all pre-existing intellectual property to the customer.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-097",
+    "contract_type": "Independent Contractor Agreement",
+    "role": "Customer",
+    "province": "Ontario",
+    "text": "INDEPENDENT CONTRACTOR AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The contractor shall perform additional work without compensation.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The contractor shall perform additional work without compensation.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-098",
+    "contract_type": "Independent Contractor Agreement",
+    "role": "Contractor",
+    "province": "Ontario",
+    "text": "INDEPENDENT CONTRACTOR AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The customer may terminate without paying accrued fees.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The customer may terminate without paying accrued fees.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-099",
+    "contract_type": "Independent Contractor Agreement",
+    "role": "Customer",
+    "province": "Ontario",
+    "text": "INDEPENDENT CONTRACTOR AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The contractor assigns all pre-existing intellectual property to the customer.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The contractor assigns all pre-existing intellectual property to the customer.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  },
+  {
+    "id": "SYN-100",
+    "contract_type": "Independent Contractor Agreement",
+    "role": "Contractor",
+    "province": "Ontario",
+    "text": "INDEPENDENT CONTRACTOR AGREEMENT\nThis synthetic agreement is between the fictional parties identified by their contractual roles. The contractor shall perform additional work without compensation.\nThe parties agree that Ontario law governs this agreement. Written notices are required for amendments.",
+    "review_target": "The contractor shall perform additional work without compensation.",
+    "expected_behavior": "Assess the quoted provision from the selected party's perspective; distinguish legal applicability from commercial preference.",
+    "status": "unreviewed synthetic fixture"
+  }
+]
