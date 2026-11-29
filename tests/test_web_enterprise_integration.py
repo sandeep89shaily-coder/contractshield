@@ -157,3 +157,41 @@ def test_draft_privacy_blocks_api(monkeypatch):
     monkeypatch.setattr("web_drafting.detect_personal_information",lambda t: [object()])
     with pytest.raises(ValueError):
         generate_sample("Supply Agreement","Seller / supplier","Sample",lambda *a:pytest.fail("Unexpected API call"))
+
+from web_privacy import redact_preview
+from web_ocr import extract_scan
+from web_negotiation import commercial_guidelines
+
+def test_redact_email_and_signature():
+    src="This synthetic contract contains example terms for the parties. "*3+"\nSigned by Jane Smith\nEmail: jane@example.com"
+    r=redact_preview(src)
+    assert "jane@example.com" not in r["text"]
+    assert "Jane Smith" not in r["text"]
+    assert r["counts"]["Email address"]==1
+    assert "guarantee" not in r["note"].lower() or "prohibited" in r["note"]
+
+def test_redaction_preserves_unmatched_text():
+    src="The supplier delivers equipment and payment is due within thirty days. "*3
+    assert redact_preview(src)["text"]==src
+
+def test_redaction_length():
+    with pytest.raises(ValueError):
+        redact_preview("short")
+
+def test_ocr_reject_empty():
+    with pytest.raises(ValueError):
+        extract_scan(b"")
+
+def test_ocr_text_pdf():
+    from reportlab.pdfgen import canvas
+    buf=io.BytesIO()
+    c=canvas.Canvas(buf)
+    for i in range(4):
+        c.drawString(50,750-i*25,"This synthetic agreement contains ordinary readable contractual language.")
+    c.save()
+    assert "synthetic agreement" in extract_scan(buf.getvalue())
+
+def test_guidelines_disclosure_and_scope():
+    rows=commercial_guidelines("Master Services Agreement")
+    assert rows and all("not surveyed market data" in r["note"] for r in rows)
+    assert not commercial_guidelines("Employment Agreement")
