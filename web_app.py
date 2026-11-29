@@ -77,6 +77,7 @@ if st.button("Analyze my contract", type="primary"):
 result = st.session_state.get("web_result")
 if result:
     st.metric("Risk screening indicator", f"{result['risk_indicator']}/100")
+    st.caption(result.get("risk_band", ""))
     st.subheader("Contract summary")
     st.text(result["summary"])
     for item in result["issues"]:
@@ -86,7 +87,13 @@ if result:
         for title, key in [("Original clause", "quote"), ("Risk explanation", "explanation"), ("Recommended replacement", "replacement"), ("Why this helps", "rationale"), ("Compromise wording", "fallback")]:
             st.markdown("**" + title + "**")
             st.text(item[key] or "Proposed addition (no original clause)")
+        for warning in item.get("quality_warnings", []):
+            st.warning(warning)
+    for warning in result.get("consistency_warnings", []):
+        st.warning(warning)
     st.subheader("Rule-based screening findings")
+    if not result["rule_findings"]:
+        st.caption("No rule-based findings reported. This does not establish legal compliance.")
     for finding in result["rule_findings"]:
         st.text(finding["issue"])
         if finding["authority"]:
