@@ -75,6 +75,9 @@ def make_pdf(result):
         add("Stated amount: " + amount["evidence"] + " (" + amount["currency"] + ")")
     from web_consequences import consequence_scenarios
     for scenario in consequence_scenarios(result):
+        add(scenario.get("topic",scenario["issue"])+" | "+scenario["source_key"])
+        if scenario.get("evidence"):
+            add("Source: "+scenario["evidence"])
         add(scenario["scenario"])
         add(scenario["action"])
         add(scenario["note"])
