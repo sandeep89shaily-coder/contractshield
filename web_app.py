@@ -151,7 +151,12 @@ if result:
             st.caption("Deal size: " + snapshot["size_tier"])
             st.caption("Illustrative payment discussion point: " + str(snapshot["payment_discussion_days"]) + " days")
             st.caption(snapshot["note"])
-    from web_negotiation import browser_position
+    from web_consequences import consequence_scenarios
+    for scenario in consequence_scenarios(result):
+        st.text(scenario["scenario"])
+        st.text(scenario["action"])
+        st.caption(scenario["note"])
+    from web_negotiation import browser_position, negotiation_email
     position = browser_position(result)
     st.subheader("Negotiation priorities")
     st.caption(position["note"])
@@ -165,6 +170,11 @@ if result:
     for row in position["statutory_review"]:
         st.warning("Statutory review required: " + row["issue"])
     st.caption("Flagged, repaired or withheld drafts are excluded from this negotiation view.")
+    email = negotiation_email(result)
+    if email:
+        with st.expander("Draft negotiation email"):
+            st.text(email)
+            st.download_button("Download email draft", email, "negotiation-draft.txt", "text/plain")
     st.subheader("Questions to resolve")
     for question in result["questions"]:
         st.text(question)
@@ -207,3 +217,20 @@ with st.expander("Compare two contract versions locally"):
                     right.text(change["revised"])
             except Exception:
                 st.error("Comparison could not be completed within preview limits.")
+
+with st.expander("Track proposed amendments in a revised agreement"):
+    st.caption("Checks exact wording only; does not establish acceptance or legal resolution.")
+    response = st.file_uploader("Counterparty revised agreement", type=["pdf","docx","txt"], key="counteroffer")
+    if st.button("Track amendments"):
+        if not result or not uploaded or not response:
+            st.warning("Complete an original review and upload the revised agreement.")
+        else:
+            try:
+                from web_counteroffer import amendment_status
+                rows = amendment_status(read_document(uploaded.name, uploaded.getvalue()),
+                                        read_document(response.name, response.getvalue()), result)
+                for row in rows:
+                    st.text(str(row["index"]) + ". " + row["title"])
+                    st.caption(row["status"].replace("_", " "))
+            except Exception:
+                st.error("Amendment tracking unavailable within preview limits.")
