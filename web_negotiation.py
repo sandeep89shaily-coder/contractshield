@@ -42,3 +42,19 @@ def indicative_guideline(category, contract_type):
         return {}
     row = get_benchmark(category, aliases.get(contract_type,contract_type))
     return {"guideline": dict(row), "status":"unverified illustrative negotiation guideline, not market data or law"} if row else {}
+
+def negotiation_email(result):
+    """Deterministic correspondence; never disclose private fallback positions."""
+    position=browser_position(result)
+    lines=["Hello,","","Thank you for sending the agreement. Before proceeding, we would like to discuss the following proposed revisions.",""]
+    if position["statutory_review"]:
+        lines.extend(["We also need to obtain advice on the flagged statutory issues before agreeing to revised terms.",""])
+    count=0
+    for group in ("must_change","strongly_prefer"):
+        for row in position[group]:
+            count+=1
+            lines.extend([str(count)+". "+row["clause"],"Proposed wording: "+row["ask"],""])
+    if not count:
+        return ""
+    lines.extend(["Please let us know whether these changes can be accommodated. All terms remain subject to final review.","","Thank you."])
+    return "\n".join(lines)
