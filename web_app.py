@@ -215,7 +215,11 @@ if result and workspace == "Financial Intelligence":
             st.caption("Illustrative payment discussion point: " + str(snapshot["payment_discussion_days"]) + " days")
             st.caption(snapshot["note"])
     from web_consequences import consequence_scenarios
+    st.subheader("Potential commercial consequences")
     for scenario in consequence_scenarios(result):
+        st.text(scenario.get("topic",scenario["issue"])+" | "+scenario["source_key"])
+        if scenario.get("evidence"):
+            st.text("Source: "+scenario["evidence"])
         st.text(scenario["scenario"])
         st.text(scenario["action"])
         st.caption(scenario["note"])
