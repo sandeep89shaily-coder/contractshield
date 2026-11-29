@@ -2,6 +2,7 @@
 import io
 import json
 import zipfile
+from web_repair import repair_recommendations, apply_release_gate
 from web_context import select_type, contract_amount_signals
 from web_quality import risk_indicator, normalize_draft, inspect_draft, consistency_warnings, risk_band, financial_signals
 from web_authorities import drafting_references, ontario_references
@@ -79,7 +80,12 @@ def review(text, province, role, caller, contract_type=''):
                           "rule_findings": findings,
                           "precedents": format_precedents_for_prompt(scan.contract_type)}, ensure_ascii=False)
     raw = caller(system, payload, 8000)
-    result = validate_response(raw, text)
+    try:
+        result = validate_response(raw, text)
+    except ValueError:
+        # One bounded retry; never weaken exact source quotation validation.
+        raw = caller(system + " Recheck every quotation against the exact source and return strict JSON only.", payload, 8000)
+        result = validate_response(raw, text)
     issues = result["issues"]
     for item in issues:
         for key in ("replacement", "fallback"):
@@ -88,13 +94,23 @@ def review(text, province, role, caller, contract_type=''):
         # Model classifications are suggestions, not verified law.
         item["category"] = "missing_protection" if not item["quote"] else "commercial_or_legal_review"
     audit = audit_recommendations(text, province, role, issues, caller)
+    repair = repair_recommendations(text, province, role, issues, audit, caller, scan.contract_type)
+    for item in issues:
+        for key in ("replacement", "fallback"):
+            item[key] = normalize_draft(item[key])
+        item["quality_warnings"] = inspect_draft(item)
+    if repair["status"] == "revised_unverified":
+        final_audit = audit_recommendations(text, province, role, issues, caller)
+    else:
+        final_audit = audit
+    apply_release_gate(issues, scan.contract_type, final_audit, repair)
     score = risk_indicator(issues, findings)
     return {"summary": result["summary"], "issues": issues, "questions": result["questions"],
             "rule_findings": findings, "risk_indicator": score,
             "drafting_references": drafting_references(issues) + ontario_references(text, scan.contract_type, province), "financial_signals": financial_signals(text), "amount_signals": contract_amount_signals(text),
             "risk_band": risk_band(score, issues, findings), "consistency_warnings": consistency_warnings(issues),
             "review_context": {"province": province, "role": role, "contract_type": scan.contract_type, "type_source": type_source},
-            "second_pass": audit,
+            "second_pass": final_audit, "initial_critique": audit, "repair": repair,
             "disclaimer": "Screening indicator, not a probability or legal opinion. Rule references are from the recovered engine and have not been independently revalidated. Suggested wording requires human review."}
 
 
