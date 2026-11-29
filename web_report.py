@@ -18,6 +18,7 @@ def make_pdf(result):
     add("ContractShield | Contract review", "Title")
     add("Restricted preview - nonconfidential samples only")
     add("Risk screening indicator: " + str(result["risk_indicator"]) + "/100", "Heading2")
+    add(result.get("risk_band", ""))
     add(result["disclaimer"])
     add("Contract summary", "Heading2")
     add(result["summary"])
@@ -28,7 +29,13 @@ def make_pdf(result):
         for label, key in (("Original provision", "quote"), ("Risk explanation", "explanation"), ("Recommended replacement", "replacement"), ("Rationale", "rationale"), ("Compromise wording", "fallback")):
             add(label, "Heading4")
             add(item[key] or "Proposed addition (no original provision)")
+        for warning in item.get("quality_warnings", []):
+            add("Drafting check: " + warning)
+    for warning in result.get("consistency_warnings", []):
+        add("Contract-wide check: " + warning)
     add("Rule-based screening findings", "Heading2")
+    if not result["rule_findings"]:
+        add("No rule-based findings reported. This does not establish legal compliance.")
     for finding in result["rule_findings"]:
         add(finding["issue"])
         if finding["authority"]:
