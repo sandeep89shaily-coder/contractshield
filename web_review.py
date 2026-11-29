@@ -106,9 +106,10 @@ def review(text, province, role, caller, contract_type=''):
     for index in citation_review(issues):
         issues[index]["quality_warnings"].append("Model-generated citation or link requires independent legal verification; not a validated authority.")
     apply_release_gate(issues, scan.contract_type, final_audit, repair)
+    from web_obligations import extract_obligations
     score = risk_indicator(issues, findings)
     return {"summary": result["summary"], "issues": issues, "questions": result["questions"],
-            "rule_findings": findings, "risk_indicator": score,
+            "rule_findings": findings, "risk_indicator": score, "obligations": extract_obligations(text),
             "drafting_references": drafting_references(issues) + ontario_references(text, scan.contract_type, province), "financial_signals": financial_signals(text), "amount_signals": contract_amount_signals(text),
             "risk_band": risk_band(score, issues, findings), "consistency_warnings": consistency_warnings(issues),
             "review_context": {"province": province, "role": role, "contract_type": scan.contract_type, "type_source": type_source},
