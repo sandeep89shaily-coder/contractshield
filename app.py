@@ -543,6 +543,8 @@ def check_statutory_redlines(text: str, contract_type: str = "") -> list:
 # CITATION VALIDATION ENGINE
 # ══════════════════════════════════════════════════════════════
 # ── PIPEDA / Privacy Settings (sidebar) ──────────────────────
+init_db()  # Initialize storage before sidebar queries on a fresh host.
+
 with st.sidebar.expander("Privacy & PIPEDA Settings", expanded=False):
     st.caption("Configure data retention and download compliance templates.")
 
