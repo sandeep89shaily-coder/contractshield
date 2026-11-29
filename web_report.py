@@ -115,6 +115,16 @@ def make_pdf(result):
         add(row["evidence"])
         for timing in row["timing"]:
             add(timing["stated"]+" | "+timing["kind"].replace("_"," ")+( " | "+timing["date"] if timing["date"] else ""))
+    add("Potential cross-clause inconsistencies", "Heading2")
+    conflicts=result.get("conflicts",{})
+    if conflicts.get("note"):
+        add(conflicts["note"])
+    if conflicts.get("limited"):
+        add("Screening limit reached; additional candidates may exist.")
+    for row in conflicts.get("items",[]):
+        add(row["topic"])
+        add("First passage: "+row["first_evidence"])
+        add("Second passage: "+row["second_evidence"])
     add("Questions to resolve", "Heading2")
     for question in result["questions"]:
         add(question)
