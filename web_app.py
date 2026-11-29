@@ -392,6 +392,40 @@ if workspace == "Compare Contracts":
                 except Exception:
                     st.error("Amendment tracking unavailable within preview limits.")
 
+    with st.expander("Revised contract risk intelligence"):
+        st.caption("Compare local screening findings and previous recommendations. No additional AI call.")
+        revised_risk_file=st.file_uploader("Revised agreement for risk screening",type=["pdf","docx","txt"],key="risk_revision")
+        if st.button("Screen revised risks"):
+            if not result or not uploaded or not revised_risk_file:
+                st.warning("Complete an original review and upload a revised agreement.")
+            else:
+                try:
+                    import json
+                    from web_revision_risk import revision_risk
+                    report=revision_risk(read_document(uploaded.name,uploaded.getvalue()),read_document(revised_risk_file.name,revised_risk_file.getvalue()),result)
+                    st.caption(report["note"])
+                    st.metric("Changed text blocks",report["changed_blocks"])
+                    for row in report["tracked"]:
+                        st.text(str(row["index"])+". "+row["title"])
+                        st.caption(row["status"].replace("_"," "))
+                        left,right=st.columns(2)
+                        left.text(row["original_evidence"])
+                        right.text(row["revised_evidence"] or "No exact corresponding wording identified")
+                    for label,key in (("New or changed rule findings","new_or_changed_rules"),("No longer matching rule findings","no_longer_matching_rules")):
+                        st.subheader(label)
+                        for row in report[key]:
+                            st.text(row["issue"])
+                            st.text(row["quote"])
+                    st.subheader("New or changed inconsistency candidates")
+                    for row in report["new_or_changed_conflicts"]:
+                        st.text(row["topic"])
+                        st.text(row["first_evidence"])
+                        st.text(row["second_evidence"])
+                    if report["conflict_screen_limited"]:
+                        st.warning("Conflict screening limit reached.")
+                    st.download_button("Download revision screening JSON",json.dumps(report,ensure_ascii=False,indent=2),"revision-screening.json","application/json")
+                except Exception:
+                    st.warning("Revised risk screening could not be completed.")
     with st.expander("Compare English and French contract versions"):
         st.caption("Local discrepancy screening only. Upload synthetic or public sample documents in corresponding clause order.")
         english=st.file_uploader("English version",type=["pdf","docx","txt"],key="bilingual_en")
