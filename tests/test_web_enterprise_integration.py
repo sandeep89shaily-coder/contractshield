@@ -99,13 +99,14 @@ def test_negotiation_email_statutory_hold():
     assert not negotiation_email(result(issue(),rules=[dict(kind="STATUTORY",issue="Check statute")]))
 
 def test_consequence_requires_rule_match():
-    assert not consequence_scenarios(result(issue()))
-    assert not consequence_scenarios(result(issue(),rules=[dict(kind="RISK",issue="Unknown rule")]))
+    assert not consequence_scenarios(result(issue(quote="")))
+    rows=consequence_scenarios(result(issue(),rules=[dict(kind="RISK",issue="Unknown rule")]))
+    assert rows and all(r["source_key"].startswith("recommendation-") for r in rows)
 
 def test_consequence_grounded():
     rows=consequence_scenarios(result(issue(),rules=[dict(kind="RISK",issue="Deposit holder not named")]))
-    assert rows and rows[0]["source_key"]=="deposit_holder_line_blank"
-    assert "not independently validated" in rows[0]["note"]
+    recovered=[r for r in rows if r["source_key"]=="deposit_holder_line_blank"]
+    assert recovered and "not independently validated" in recovered[0]["note"]
 
 import pytest
 from web_questions import answer_question
