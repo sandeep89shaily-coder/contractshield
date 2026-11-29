@@ -141,6 +141,20 @@ if result:
             st.caption("Scenario only; defaults are illustrative, not extracted facts or recoverable damages.")
         else:
             st.caption("Proposed period must not exceed original period.")
+    from web_negotiation import browser_position
+    position = browser_position(result)
+    st.subheader("Negotiation priorities")
+    st.caption(position["note"])
+    for group, label in (("must_change","Essential changes"),("strongly_prefer","Preferred changes"),("can_accept","Flexible items")):
+        st.markdown("**" + label + "**")
+        for row in position[group]:
+            st.text(row["clause"])
+            st.text(row["ask"])
+            if row["fallback"]:
+                st.caption("Potential compromise: " + row["fallback"])
+    for row in position["statutory_review"]:
+        st.warning("Statutory review required: " + row["issue"])
+    st.caption("Flagged, repaired or withheld drafts are excluded from this negotiation view.")
     st.subheader("Questions to resolve")
     for question in result["questions"]:
         st.text(question)
