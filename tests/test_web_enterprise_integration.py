@@ -195,3 +195,40 @@ def test_guidelines_disclosure_and_scope():
     rows=commercial_guidelines("Master Services Agreement")
     assert rows and all("not surveyed market data" in r["note"] for r in rows)
     assert not commercial_guidelines("Employment Agreement")
+
+from web_docx_redline import apply_docx
+
+def sample_docx(split=False, table=False):
+    from docx import Document
+    doc=Document()
+    doc.add_paragraph("This synthetic agreement contains ordinary commercial provisions. "*3)
+    p=doc.add_paragraph()
+    if split:
+        p.add_run("Payment is due in ")
+        p.add_run("120 days.")
+    else:
+        p.add_run("Payment is due in 120 days.").bold=True
+    if table:
+        doc.add_table(rows=1,cols=1)
+    buf=io.BytesIO()
+    doc.save(buf)
+    return buf.getvalue()
+
+def test_full_redline_preserves_original_and_format():
+    data=sample_docx()
+    edited,applied,skipped=apply_docx(data,result(issue()))
+    assert applied==[1] and not skipped
+    with zipfile.ZipFile(io.BytesIO(edited)) as z:
+        xml=z.read("word/document.xml").decode()
+    assert "<w:ins " in xml and "<w:del " in xml
+    assert "Payment is due in 30 days." in xml and "<w:b" in xml
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        assert b"<w:ins " not in z.read("word/document.xml")
+
+def test_full_redline_split_run_skipped():
+    edited,applied,skipped=apply_docx(sample_docx(split=True),result(issue()))
+    assert edited is None and not applied and skipped
+
+def test_full_redline_complex_document_rejected():
+    with pytest.raises(ValueError):
+        apply_docx(sample_docx(table=True),result(issue()))
