@@ -1,7 +1,6 @@
 """Stateless, restricted web review. No enterprise UI or persistent store."""
 import io
 import json
-import re
 import zipfile
 
 MAX_BYTES = 10 * 1024 * 1024
@@ -75,6 +74,15 @@ def review(text, province, role, caller):
                           "rule_findings": findings,
                           "precedents": format_precedents_for_prompt(scan.contract_type)}, ensure_ascii=False)
     raw = caller(system, payload, 8000)
+    result = validate_response(raw, text)
+    issues = result["issues"]
+    score = min(100, max(scan.risk_score(), sum({"high": 15, "moderate": 7, "low": 2}[i["risk"]] for i in issues)))
+    return {"summary": result["summary"], "issues": issues, "questions": result["questions"],
+            "rule_findings": findings, "risk_indicator": score,
+            "disclaimer": "Screening indicator, not a probability or legal opinion. Rule references are from the recovered engine and have not been independently revalidated. Suggested wording requires human review."}
+
+
+def validate_response(raw, text):
     result = json.loads(raw)
     if not isinstance(result, dict) or not isinstance(result.get("summary"), str) or not result["summary"].strip() or not isinstance(result.get("issues"), list) or not isinstance(result.get("questions"), list):
         raise ValueError("Invalid model output; no completed review generated.")
@@ -82,17 +90,19 @@ def review(text, province, role, caller):
         raise ValueError("Invalid questions in model output.")
     fields = ("title", "quote", "risk", "explanation", "replacement", "rationale", "fallback", "priority")
     issues = []
+    seen = set()
     for item in result["issues"]:
         if not isinstance(item, dict) or any(not isinstance(item.get(k), str) for k in fields):
             raise ValueError("Invalid clause recommendation.")
         if any(not item[k].strip() for k in fields if k != "quote"):
             raise ValueError("Incomplete clause recommendation.")
-        if item["quote"] and item["quote"] not in text:
+        if item["quote"] and (not item["quote"].strip() or item["quote"] not in text):
             raise ValueError("Model quoted text not present in the contract.")
         if item["risk"] not in ("high", "moderate", "low") or item["priority"] not in ("essential", "recommended", "optional"):
             raise ValueError("Invalid risk or priority.")
+        fingerprint = (item["quote"].strip(), item["title"].strip().casefold())
+        if fingerprint in seen:
+            raise ValueError("Duplicate clause recommendation.")
+        seen.add(fingerprint)
         issues.append({k: item[k] for k in fields})
-    score = min(100, max(scan.risk_score(), sum({"high": 15, "moderate": 7, "low": 2}[i["risk"]] for i in issues)))
-    return {"summary": result["summary"], "issues": issues, "questions": result["questions"],
-            "rule_findings": findings, "risk_indicator": score,
-            "disclaimer": "Screening indicator, not a probability or legal opinion. Rule references are from the recovered engine and have not been independently revalidated. Suggested wording requires human review."}
+    return {"summary": result["summary"], "issues": issues, "questions": result["questions"]}
