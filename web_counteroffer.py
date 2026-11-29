@@ -10,13 +10,13 @@ def amendment_status(original, revised, result):
         status="manual_review"
         if item.get("release_status")!="draft_for_review":
             status="restricted_draft"
-        elif not quote.strip() or original.count(quote)!=1:
+        elif not quote.strip() or original.find(quote)<0 or original.find(quote,original.find(quote)+1)>=0:
             status="source_not_unique_or_missing"
         elif quote==proposal or not proposal.strip():
             status="no_distinct_proposal"
         elif quote in revised:
             status="original_wording_still_present"
-        elif proposal in revised and revised.count(proposal)==1:
+        elif proposal in revised and revised.find(proposal,revised.find(proposal)+1)<0 and proposal not in original:
             status="proposed_wording_found_review_context"
         else:
             status="original_changed_resolution_unconfirmed"
