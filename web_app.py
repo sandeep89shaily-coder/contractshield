@@ -100,6 +100,17 @@ if result:
             st.caption("Recovered rule reference (not independently revalidated): " + finding["authority"])
         if finding["suggestion"]:
             st.text(finding["suggestion"])
+    st.subheader("Relevant drafting references")
+    for ref in result.get("drafting_references", []):
+        st.markdown(f"[{ref['authority']}]({ref['url']})")
+        st.caption(ref["note"] + " | Checked: " + ref["checked"])
+    st.subheader("Financial terms to review")
+    for signal in result.get("financial_signals", []):
+        st.text(signal["evidence"])
+        if "days" in signal:
+            st.caption(f"Stated payment period: {signal['days']} days")
+        if "note" in signal:
+            st.caption(signal["note"])
     st.subheader("Questions to resolve")
     for question in result["questions"]:
         st.text(question)
