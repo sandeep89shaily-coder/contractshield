@@ -94,6 +94,8 @@ if result:
     for question in result["questions"]:
         st.text(question)
     st.info(result["disclaimer"])
+    from web_report import make_pdf
+    st.download_button("Download PDF report", make_pdf(result), "contract-review.pdf", "application/pdf")
     import json
     st.download_button("Download review (JSON)", json.dumps(result, ensure_ascii=False, indent=2), "contract-review.json", "application/json")
     if st.button("Clear review"):
