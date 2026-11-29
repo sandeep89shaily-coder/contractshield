@@ -259,3 +259,28 @@ def test_financial_scenarios(kind,a,b,value,unit):
 def test_invalid_exposure_assumptions(kind,a,b):
     with pytest.raises(ValueError):
         calculate_exposure(kind,a,b)
+
+from web_authorities import citation_review, verification_label, ontario_references, drafting_references
+
+@pytest.mark.parametrize("claim",["Under section 123 of an Act","2024 ONCA 123","O. Reg. 288/01","https://example.com/authority"])
+def test_model_citations_flagged(claim):
+    assert citation_review([issue(explanation=claim)])==[0]
+
+def test_plain_commercial_language_not_flagged():
+    assert citation_review([issue()])==[]
+
+def test_verification_unknown_is_not_verified():
+    assert verification_label({})=="Verification status unknown"
+    assert "pending" in verification_label({"verification":"pending_full_verification"}).lower()
+
+def test_employment_termination_reference():
+    refs=ontario_references("The employer may terminate for cause.","Employment Agreement","Ontario")
+    assert any("288/01" in r["authority"] and r["verification"]=="official_search_excerpt_only" for r in refs)
+
+def test_moral_rights_source_status():
+    refs=drafting_references([issue(replacement="Copyright and moral rights must be addressed.")])
+    assert any(r["authority"]=="Copyright Act, s. 14.1" and r["verification"]=="official_text_retrieved" for r in refs)
+
+def test_tenancy_not_marked_verified():
+    refs=ontario_references("The tenant must pay a deposit.","Residential Lease","Ontario")
+    assert refs and all(r["verification"]=="pending_full_verification" for r in refs)
