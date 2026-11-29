@@ -404,3 +404,24 @@ def test_conflicts_same_value():
 def test_conflicts_distinct_currencies():
     text="Synthetic commercial agreement for testing purposes only.\nAggregate liability shall not exceed CAD $50,000.\nAggregate liability shall not exceed USD $100,000."
     assert not conflict_candidates(text)["items"]
+
+from web_perspectives import dual_perspectives
+
+@pytest.mark.parametrize("role",["Seller / supplier","Buyer / customer"])
+def test_both_parties_source_and_symmetry(role):
+    quote="Payment is due within 90 days."
+    r=dual_perspectives({"review_context":{"role":role,"contract_type":"Master Services Agreement"},"issues":[{"quote":quote}]})
+    assert r["items"]
+    row=r["items"][0]
+    assert row["evidence"]==quote and row["seller"] and row["buyer"] and row["discussion"]
+    assert row["topic"]=="Payment timing"
+
+def test_both_parties_unsupported_context():
+    assert not dual_perspectives({"review_context":{"role":"Employee","contract_type":"Employment Agreement"},"issues":[{"quote":"Payment is due within 90 days."}]})["items"]
+
+def test_both_parties_requires_quote():
+    assert not dual_perspectives({"review_context":{"role":"Seller / supplier","contract_type":"Supply Agreement"},"issues":[{"quote":"","title":"Liability"}]})["items"]
+
+def test_both_parties_deduplicates():
+    r=dual_perspectives({"review_context":{"role":"Buyer / customer","contract_type":"Supply Agreement"},"issues":[{"quote":"Payment is due within 90 days."}]*2})
+    assert len(r["items"])==1
