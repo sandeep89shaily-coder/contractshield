@@ -72,7 +72,9 @@ if st.button("Analyze my contract", type="primary"):
             import logging
             status = getattr(exc, "status_code", None)
             logging.getLogger("contractshield.web").warning("Review failed: type=%s status=%s", type(exc).__name__, status)
-            st.error(f"Review failed. Diagnostic: {type(exc).__name__}" + (f" (HTTP {status})" if isinstance(status, int) else "") + ". No completed review generated.")
+            safe_messages = ["Upload a nonempty file of at most 10 MB.","PDF exceeds the 60-page preview limit.","At least one page has insufficient readable text. Upload a complete text PDF or DOCX; scanned PDFs are not supported yet.","DOCX expands beyond the preview limit.","DOCX contains images or embedded files; provide a complete text-only version.","Supported files: PDF, DOCX and TXT.","Document must contain 100–60,000 readable characters. No truncation is performed.","This preview supports Ontario only.","Specify which party you represent.","Document exceeds preview limits or is unreadable.","Potential personal information detected. Use an anonymized synthetic sample.","Invalid model output; no completed review generated.","Invalid questions in model output.","Invalid clause recommendation.","Incomplete clause recommendation.","Model quoted text not present in the contract.","Invalid risk or priority.","Duplicate clause recommendation.","Unsupported configured model.","Incomplete model response."]
+            detail = str(exc) if type(exc) is ValueError and str(exc) in safe_messages else ""
+            st.error(f"Review failed. Diagnostic: {type(exc).__name__}" + (f" (HTTP {status})" if isinstance(status, int) else "") + (f": {detail}" if detail else "") + ". No completed review generated.")
 
 result = st.session_state.get("web_result")
 if result:
