@@ -79,6 +79,15 @@ def make_pdf(result):
         add(scenario["note"])
     from web_negotiation import browser_position
     position = browser_position(result)
+    from web_negotiation import commercial_guidelines
+    guidelines=commercial_guidelines(context.get("contract_type",""))
+    if guidelines:
+        add("Illustrative commercial negotiation guidelines","Heading2")
+        for guideline in guidelines:
+            add(guideline["topic"])
+            for key,value in guideline["values"].items():
+                add(key.title()+": "+value)
+            add(guideline["note"])
     add("Negotiation priorities", "Heading2")
     add(position["note"])
     for group, label in (("must_change","Essential changes"),("strongly_prefer","Preferred changes"),("can_accept","Flexible items")):
