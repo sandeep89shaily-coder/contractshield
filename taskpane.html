@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="en-CA">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>ContractShield</title>
+<script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+<style>
+  /* The pane is 320px of vertical column beside a page of legal text.
+     Everything here is sized for scanning at that width: one column,
+     no cards, statute citations set in a mono face so a section number
+     reads as a citation rather than as prose. */
+  :root {
+    --ink:      #16191d;
+    --paper:    #ffffff;
+    --rule:     #d8dbe0;
+    --muted:    #5b6270;
+    --void:     #a4262c;   /* void by statute */
+    --high:     #c9500a;   /* high risk */
+    --moderate: #7a6a1f;
+    --ok:       #16603c;
+    --policy:   #2a4b8d;   /* firm's own position */
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 12px 14px 32px;
+    font: 13px/1.45 "Segoe UI", system-ui, sans-serif;
+    color: var(--ink); background: var(--paper);
+  }
+  h1 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase;
+       margin: 0 0 2px; font-weight: 600; }
+  .sub { color: var(--muted); font-size: 11px; margin-bottom: 12px; }
+  .bar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .bar button { width: 100%; }
+  /* Buttons are the whole interface here: a 320px column beside a
+     page of legal text, used with a mouse by someone who is
+     reading, not exploring. So they need to look pressable, show
+     that they were pressed, and never leave the reader wondering
+     whether anything happened. */
+  button {
+    font: inherit;
+    font-size: 12.5px;
+    line-height: 1.2;
+    padding: 7px 12px;
+    min-height: 30px;
+    cursor: pointer;
+    color: var(--ink);
+    background: #fff;
+    border: 1px solid #c8ccd4;
+    border-radius: 4px;
+    box-shadow: 0 1px 0 rgba(16, 22, 26, .06);
+    transition: background .12s ease, border-color .12s ease,
+                box-shadow .12s ease, transform .06s ease;
+  }
+  button:hover:not(:disabled) {
+    background: #f2f4f7;
+    border-color: #a9b0bb;
+  }
+  button:active:not(:disabled) {
+    background: #e8ebf0;
+    box-shadow: none;
+    transform: translateY(1px);
+  }
+  button:focus-visible {
+    outline: 2px solid var(--policy);
+    outline-offset: 1px;
+  }
+  button:disabled {
+    opacity: .55;
+    cursor: default;
+    box-shadow: none;
+  }
+
+  button.primary {
+    background: var(--ink);
+    color: #fff;
+    border-color: var(--ink);
+  }
+  button.primary:hover:not(:disabled) { background: #2a2f37; }
+  button.primary:active:not(:disabled) { background: #0d1014; }
+
+  .verdict { border-left: 3px solid var(--void); padding: 8px 10px;
+             background: #fbf5f5; margin-bottom: 12px; }
+  .verdict.clean { border-left-color: var(--ok); background: #f2f8f4; }
+  .verdict strong { display: block; font-size: 12px; letter-spacing: .04em;
+                    text-transform: uppercase; }
+  .verdict .score { color: var(--muted); font-size: 11px; }
+
+  .group-label { font-size: 10px; letter-spacing: .1em; text-transform: uppercase;
+                 color: var(--muted); margin: 14px 0 6px;
+                 border-bottom: 1px solid var(--rule); padding-bottom: 3px; }
+
+  .f { padding: 8px 0; border-bottom: 1px solid #eef0f3; }
+  .f .clause { font-weight: 600; font-size: 12.5px; }
+  .f .auth {
+    font: 11px/1.3 "Cascadia Mono", Consolas, monospace;
+    color: var(--policy); display: block; margin-top: 1px;
+  }
+  .f .body { margin: 4px 0 6px; }
+  .f .quote { border-left: 2px solid var(--rule); padding-left: 8px;
+              color: var(--muted); font-size: 11.5px; margin: 5px 0;
+              max-height: 4.6em; overflow: hidden; }
+  .tag { display: inline-block; font-size: 10px; letter-spacing: .06em;
+         text-transform: uppercase; padding: 1px 5px; border-radius: 2px;
+         border: 1px solid currentColor; margin-right: 4px; }
+  .t-void { color: var(--void); }
+  .t-high { color: var(--high); }
+  .t-mod  { color: var(--moderate); }
+  .t-pol  { color: var(--policy); }
+  .actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .actions button {
+    font-size: 11.5px;
+    padding: 5px 10px;
+    min-height: 26px;
+    background: #f6f7f9;
+  }
+  .actions button:hover:not(:disabled) { background: #eceef2; }
+
+  .typebar { margin: 10px 0 12px; padding: 8px 10px; background: #f6f7f9;
+             border: 1px solid var(--rule); border-radius: 3px; }
+  .typebar label { font-size: 10px; letter-spacing: .1em; text-transform: uppercase;
+                   color: var(--muted); display: block; margin-bottom: 3px; }
+  .typebar select { font: inherit; font-size: 12px; width: 100%; padding: 4px 6px;
+                    border: 1px solid var(--rule); border-radius: 2px;
+                    background: #fff; color: var(--ink); }
+  .typebar .status { margin: 5px 0 0; }
+  .status { font-size: 11px; color: var(--muted); margin: 8px 0; }
+  .status.err { color: var(--void); }
+  .note { font-size: 11px; color: var(--muted); border-top: 1px solid var(--rule);
+          margin-top: 16px; padding-top: 8px; }
+  .coverage { font-size: 11.5px; color: var(--muted); background: #f6f7f9;
+              border-left: 3px solid var(--policy); padding: 7px 10px;
+              margin: 10px 0; }
+  .coverage strong { color: var(--ink); }
+  @media (prefers-reduced-motion: no-preference) {
+    .f { transition: background .12s ease; }
+  }
+</style>
+</head>
+<body>
+  <h1>ContractShield</h1>
+  <div class="sub">Canadian statutory review, on this machine.</div>
+
+  <div class="bar">
+    <button id="btn-scan" class="primary">Review document</button>
+    <button id="btn-selection">Review selection</button>
+    <button id="btn-explain">Explain selection</button>
+    <button id="btn-full">Full AI review</button>
+    <button id="btn-french">French</button>
+    <button id="btn-compare">Compare</button>
+  </div>
+
+  <div id="status" class="status">Checking for the ContractShield service…</div>
+  <div id="typebar" class="typebar" hidden>
+    <label for="ctype">Reviewed as</label>
+    <select id="ctype"></select>
+    <div id="typenote" class="status"></div>
+  </div>
+  <div id="verdict"></div>
+  <div id="coverage" class="coverage" hidden></div>
+  <div id="findings"></div>
+
+  <div class="note" id="note"></div>
+
+<script>
+const CORE = "http://127.0.0.1:8733";
+let ctx = { contract_type: "", province: "Ontario", client_role: "" };
+let lastText = "";
+let lastBlocks = null;
+let lastPages = 0;
+
+// Every rule in the engine is gated on contract type. Word hands
+// over text with no context, so the service detects the type from
+// the document. It is shown here rather than hidden, and it can be
+// corrected, because a lease reviewed as a commercial agreement is
+// asked for IP clauses it should never have and is never checked
+// against the RTA at all.
+const TYPES = [
+  "Agreement of Purchase and Sale", "Pre-Construction Purchase Agreement",
+  "Residential Tenancy Agreement", "Commercial Lease",
+  "Employment Agreement", "Independent Contractor Agreement",
+  "Master Services Agreement", "Construction Contract",
+  "Non-Disclosure Agreement", "Purchase Agreement",
+  "Consulting Agreement", "Partnership Agreement",
+  "Home Renovation Contract", "Consumer Agreement", "Shareholder Agreement",
+  "SaaS Agreement", "Software License Agreement", "Distribution Agreement",
+  "Supply Agreement", "Franchise Agreement", "Loan Agreement", "Guarantee",
+  "Asset Purchase Agreement", "Share Purchase Agreement"
+];
+
+function showType(result) {
+  const bar = document.getElementById("typebar");
+  const sel = document.getElementById("ctype");
+  const note = document.getElementById("typenote");
+  const detected = result.contract_type || "";
+  const meta = result.meta || {};
+
+  sel.innerHTML =
+    `<option value=""${detected ? "" : " selected"}>Not identified — general commercial checklist</option>` +
+    TYPES.map(t => `<option value="${esc(t)}"${t === detected ? " selected" : ""}>${esc(t)}</option>`).join("");
+
+  if (meta.type_uncertain || !detected) {
+    note.textContent = "The document type could not be identified with " +
+      "confidence, so the general commercial checklist was used. If this is " +
+      "a lease or an employment agreement, choose it above and it will be " +
+      "re-reviewed against the right statutes.";
+    note.className = "status err";
+  } else {
+    note.textContent = "Detected from the document. Change it if wrong.";
+    note.className = "status";
+  }
+  bar.hidden = false;
+}
+
+document.addEventListener("change", async ev => {
+  if (ev.target.id !== "ctype") return;
+  ctx.contract_type = ev.target.value;
+  if (!lastText) return;
+  const s = document.getElementById("status");
+  s.textContent = "Re-reviewing…";
+  try {
+    const result = await post("/scan", { text: lastText, blocks: lastBlocks });
+    render(result);
+    s.textContent = "Reviewed locally. No text left this machine.";
+  } catch (e) {
+    s.className = "status err";
+    s.textContent = "Could not reach the review service.";
+  }
+});
+
+Office.onReady(() => { health(); });
+
+async function health() {
+  const s = document.getElementById("status");
+  try {
+    const r = await fetch(CORE + "/health");
+    if (!r.ok) throw new Error("bad response");
+    s.textContent = "Connected to the local review service.";
+    s.className = "status";
+  } catch (e) {
+    s.textContent = "The ContractShield desktop app is not running. Start it, then press Review document.";
+    s.className = "status err";
+  }
+}
+
+async function post(route, payload) {
+  const r = await fetch(CORE + route, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(Object.assign({}, ctx, payload))
+  });
+  if (!r.ok) throw new Error("Service returned " + r.status);
+  return r.json();
+}
+
+// A read-only or protected document hands back an empty string, and
+// so does an empty document. Reporting "not enough text" for both is
+// how a working tool looks broken: the user is staring at four pages
+// of contract while the pane claims there is nothing to read. So the
+// document state is inspected and the real reason is named.
+// Reading a document is not one call. Word's Body.text excludes
+// anything living in a floating text box or frame, and a PDF that
+// Word converted routinely puts whole clauses in exactly those. The
+// page looks full and the API hands back an empty string, which is
+// indistinguishable from a read-only document unless you go and
+// look harder.
+//
+// So there are three attempts, cheapest first, and OOXML last
+// because it is the only one that sees inside shapes.
+// Word knows where every paragraph, table, row and cell begins. It
+// gets that from the file. Flattening it all into one string threw
+// that away and made the fact layer re-derive clause boundaries by
+// regex on numbering — inferring, from text, something the host had
+// already told us. Worst of all on a converted PDF, whose frames
+// arrive out of reading order, and on any contract that puts its
+// liability caps or payment schedule in a table.
+//
+// So the pane now sends BLOCKS with their indices. Three attempts
+// still, cheapest first, because OOXML remains the only view that
+// sees inside floating frames.
+function getBody() {
+  return new Promise((resolve) => {
+    Word.run(async c => {
+      const doc = c.document;
+      const body = doc.body;
+
+      body.load("text");
+      const props = doc.properties;
+      props.load("pages");
+      const paras = body.paragraphs;
+      paras.load("items/text,items/style");
+      const tables = body.tables;
+      tables.load("items");
+      const ooxml = body.getOoxml();
+      await c.sync();
+
+      // Table values load in a second pass: values is a nested array
+      // of the cell text, which is exactly the row/cell topology the
+      // fact layer needs to read a schedule as a schedule.
+      const tableValues = [];
+      for (const t of (tables.items || [])) {
+        t.load("values");
+      }
+      await c.sync();
+      for (const t of (tables.items || [])) {
+        tableValues.push(t.values || []);
+      }
+
+      const blocks = [];
+      (paras.items || []).forEach((p, i) => {
+        blocks.push({
+          text: p.text || "",
+          style: p.style || "",
+          paragraph_index: i,
+          table_index: -1, row_index: -1, cell_index: -1
+        });
+      });
+      tableValues.forEach((rows, ti) => {
+        rows.forEach((row, ri) => {
+          row.forEach((cell, ci) => {
+            blocks.push({
+              text: cell || "",
+              paragraph_index: -1,
+              table_index: ti, row_index: ri, cell_index: ci
+            });
+          });
+        });
+      });
+
+      let text = (body.text || "").trim();
+      let via = "body";
+
+      if (!text) {
+        const joined = (paras.items || [])
+          .map(p => p.text || "").filter(Boolean).join("\n");
+        if (joined.trim()) { text = joined.trim(); via = "paragraphs"; }
+      }
+      if (!text) {
+        const extracted = textFromOoxml(ooxml.value || "");
+        if (extracted.trim()) { text = extracted.trim(); via = "ooxml"; }
+      }
+
+      // Blocks are only trustworthy when they actually carry the
+      // document. A converted PDF hides its text in frames, so the
+      // paragraph list comes back empty and the structured path must
+      // stand aside for the OOXML string rather than send nothing.
+      const blockChars = blocks.reduce((n, b) => n + (b.text || "").length, 0);
+      const useBlocks = blockChars > text.length * 0.6;
+
+      let pages = 0;
+      try { pages = props.pages || 0; } catch (e) { pages = 0; }
+
+      resolve({ text, via, pages, blocks: useBlocks ? blocks : null,
+                blockChars });
+    }).catch(err => {
+      resolve({ text: "", blocks: null,
+                error: err && err.message ? err.message : String(err) });
+    });
+  });
+}
+
+// Pull readable text out of an OOXML fragment. Word stores each run
+// of text in a <w:t> element wherever it sits, including inside the
+// frames Body.text skips.
+function textFromOoxml(xml) {
+  if (!xml) return "";
+  const out = [];
+  const re = /<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g;
+  let m;
+  while ((m = re.exec(xml)) !== null) {
+    out.push(m[1]
+      .replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+      .replace(/&amp;/g, "&"));
+  }
+  return out.join(" ")
+    .replace(/\s*<\/w:p>\s*/g, "\n")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
+}
+
+// Word's own signals for "you cannot work with this yet".
+function diagnoseEmpty(result) {
+  const err = (result && result.error ? result.error : "").toLowerCase();
+  if (err.includes("protect") || err.includes("permission") ||
+      err.includes("read-only") || err.includes("readonly")) {
+    return {
+      reason: "protected",
+      message: "This document is protected or read-only, so Word will not " +
+               "release its text. Switch the Editing menu at the top right " +
+               "from Viewing to Editing, then press Review document again."
+    };
+  }
+  return {
+    reason: "readonly",
+    message: "Word returned no text from the document body, its paragraphs " +
+             "or its underlying XML. This normally means the " +
+             "document is open in Read-Only or Protected View \u2014 common " +
+             "when a PDF or an emailed attachment is opened directly. " +
+             "Switch the menu at the top right from Viewing to Editing, or " +
+             "use File then Save As to save it as a Word document, and try " +
+             "again."
+  };
+}
+
+function getSelection() {
+  return new Promise((resolve) => {
+    Word.run(async c => {
+      const sel = c.document.getSelection();
+      sel.load("text");
+      await c.sync();
+      resolve({ text: sel.text || "" });
+    }).catch(err => {
+      resolve({ text: "", error: err && err.message ? err.message : String(err) });
+    });
+  });
+}
+
+const TAG = {
+  DETERMINISTIC: ["t-void", "Verified against statute"],
+  HYBRID:        ["t-void", "Statute + analysis"],
+  POLICY:        ["t-pol",  "Your firm policy"],
+  INFERRED:      ["t-mod",  "AI analysis"]
+};
+
+function riskClass(risk, kind) {
+  if (kind === "STATUTORY" || risk === "CRITICAL") return "t-void";
+  if (risk === "HIGH") return "t-high";
+  return "t-mod";
+}
+
+function esc(s) {
+  return (s || "").replace(/[&<>"]/g, c =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+
+function renderFinding(f) {
+  const [provCls, provLabel] = TAG[f.provenance] || TAG.INFERRED;
+  const quote = (f.evidence || []).map(e => e.quote).filter(Boolean)[0] || "";
+  // The host's own pointer, when the document came from Word.
+  // Selecting a known range beats searching for a quoted sentence,
+  // which fails whenever extraction altered the text even slightly.
+  const loc = ((f.evidence || []).find(e => e.locator &&
+              (e.locator.paragraph_index >= 0 || e.locator.table_index >= 0))
+              || {}).locator || null;
+  const canFix = !!f.alternative_language;
+  return `
+    <div class="f" data-id="${f.finding_id}">
+      <span class="tag ${riskClass(f.risk, f.kind)}">${esc(f.risk)}</span>
+      <span class="tag ${provCls}">${provLabel}</span>
+      ${f.corroborated_by_ai
+        ? `<span class="tag t-mod">AI agrees</span>` : ""}
+      <div class="clause">${esc(f.clause_label)}
+        ${f.authority && f.authority !== f.clause_label
+          ? `<span class="auth">${esc(f.authority)}</span>` : ""}
+      </div>
+      <div class="body">${esc(f.finding)}</div>
+      ${quote ? `<div class="quote">${esc(quote)}</div>` : ""}
+      ${f.recommended_position
+        ? `<div class="body"><em>Ask:</em> ${esc(f.recommended_position)}</div>` : ""}
+      <div class="actions">
+        ${loc && (loc.paragraph_index >= 0 || loc.table_index >= 0)
+          ? `<button data-act="goto">Go to clause${loc.clause_number ? " " + esc(loc.clause_number) : ""}</button>`
+          : (quote ? `<button data-act="find" data-q="${esc(quote.slice(0,120))}">Find in document</button>` : "")}
+        ${canFix ? `<button data-act="fix">Insert replacement</button>` : ""}
+      </div>
+    </div>`;
+}
+
+function render(result) {
+  // The review was refused because there was no document to review.
+  // Said plainly and at the top: a user who paid nothing still needs
+  // to know why, and needs pointing at the path that works.
+  const r = result.readability;
+  if (result.ai_skipped && r && !r.ok) {
+    document.getElementById("verdict").className = "verdict";
+    document.getElementById("verdict").innerHTML =
+      `<strong>This document could not be read</strong>
+       <span class="score">${esc(r.reason)}</span>`;
+    document.getElementById("coverage").hidden = false;
+    document.getElementById("coverage").innerHTML = esc(r.advice);
+    document.getElementById("findings").innerHTML = "";
+    document.getElementById("note").textContent = "";
+    window.__findings = [];
+    return;
+  }
+
+  showType(result);
+  const v = document.getElementById("verdict");
+  const findings = result.findings || [];
+  const statutory = findings.filter(f => f.kind === "STATUTORY");
+  const clean = statutory.length === 0 && result.risk_score < 25;
+  v.className = "verdict" + (clean ? " clean" : "");
+  v.innerHTML = `<strong>${clean ? "No statutory problems found"
+    : (statutory.length ? "Do not sign as drafted" : "Review before signing")}</strong>
+    <span class="score">Risk ${result.risk_score}/100 · ${findings.length} findings ·
+    ${statutory.length} statutory</span>`;
+
+  const groups = [
+    ["Void or critical", f => f.kind === "STATUTORY" || f.risk === "CRITICAL"],
+    ["High risk",        f => f.kind !== "STATUTORY" && f.risk === "HIGH" && f.kind !== "MISSING"],
+    ["Missing protections", f => f.kind === "MISSING"],
+    ["Negotiable",       f => f.risk === "MODERATE" && f.kind !== "MISSING"]
+  ];
+  const used = new Set();
+  let html = "";
+  for (const [label, test] of groups) {
+    const rows = findings.filter(f => !used.has(f.finding_id) && test(f));
+    rows.forEach(f => used.add(f.finding_id));
+    if (!rows.length) continue;
+    html += `<div class="group-label">${label} (${rows.length})</div>`;
+    html += rows.map(renderFinding).join("");
+  }
+  document.getElementById("findings").innerHTML = html ||
+    "<div class='status'>Nothing flagged in this document.</div>";
+  // Say what was and was not checked. An empty statutory list means
+  // one of two completely different things -- the contract is clean,
+  // or nobody has written rules for this document type yet -- and
+  // conflating them is how a tool loses a lawyer's trust.
+  const cov = (result.meta || {}).coverage || {};
+  const covEl = document.getElementById("coverage");
+  let covText = "";
+  if (cov.has_dedicated_pack) {
+    covText = `<strong>Statutory coverage:</strong> ${cov.type_specific_rules} rule(s) written for this document type in ${esc(cov.province || "the selected jurisdiction")}, plus general Canadian checks.`;
+  } else {
+    covText = `<strong>No statutory rules yet</strong> for this document type. Nothing was checked against legislation, so an empty statutory list here does not mean the contract is compliant.`;
+  }
+  // Privacy, said before it is needed rather than buried in a
+  // settings page. This is the surface that was sending documents
+  // unredacted while the product claimed otherwise.
+  const priv = (result.meta || {}).privacy || {};
+  if (priv.disclosure) {
+    const el = document.getElementById("note");
+    el.innerHTML = `<strong>${priv.applied
+      ? "Personal information was removed before this text was sent."
+      : "Personal information was NOT removed."}</strong> `
+      + esc(priv.disclosure);
+  }
+
+  const comp = (result.meta || {}).completeness || {};
+  if (comp.blank_count) {
+    covText += ` <strong>${comp.blank_count} blank${comp.blank_count > 1 ? "s" : ""} or placeholder${comp.blank_count > 1 ? "s" : ""}</strong> found. Rules cannot assess a term that has not been filled in, so an unfilled document can read as clean.`;
+  }
+  if ((result.meta || {}).checklist_note) {
+    covText += " " + esc(result.meta.checklist_note);
+  }
+  if (!result.ai_available && !window.__ranFull) {
+    covText += " Press <strong>Full AI review</strong> for interpretive analysis of clauses no rule covers.";
+  }
+  covEl.innerHTML = covText;
+  covEl.hidden = false;
+
+  document.getElementById("note").textContent =
+    "Findings marked \"Verified against statute\" are produced by a deterministic rule engine and cite the provision. Findings marked \"AI analysis\" are model judgement and should be read before relying on them.";
+  window.__findings = findings;
+}
+
+async function run(getText, label) {
+  const s = document.getElementById("status");
+  s.className = "status";
+  s.textContent = label + "…";
+  try {
+    const got = await getText();
+    const text = (got && typeof got === "object") ? got.text : got;
+    if (!text || !text.trim()) {
+      const d = diagnoseEmpty(got);
+      s.className = "status err";
+      s.textContent = d.message;
+      return;
+    }
+    if (text.trim().length < 40) {
+      s.textContent = "There is very little text here to review. Select a " +
+                      "clause, or open the full agreement.";
+      return;
+    }
+    lastText = text;
+    lastBlocks = (got && got.blocks) || null;
+    lastPages = (got && got.pages) || 0;
+    const result = await post("/scan", { text, blocks: lastBlocks });
+    render(result);
+    s.textContent = (got && got.via === "ooxml")
+      ? "Reviewed locally. Text was recovered from the document's frames, "
+        + "which is normal for a converted PDF. Check the quotes against the "
+        + "page."
+      : "Reviewed locally. No text left this machine.";
+  } catch (e) {
+    s.className = "status err";
+    s.textContent = "Could not reach the review service. Is the ContractShield app running?";
+  }
+}
+
+document.getElementById("btn-scan").onclick = () => run(getBody, "Reading the document");
+document.getElementById("btn-selection").onclick = () => run(getSelection, "Reading the selection");
+
+document.getElementById("btn-explain").onclick = async () => {
+  const s = document.getElementById("status");
+  try {
+    const sel = await getSelection();
+    const text = (sel && sel.text) || "";
+    if (!text.trim()) { s.textContent = "Select a clause first."; return; }
+    s.textContent = "Explaining…";
+    const r = await post("/explain", { text });
+    document.getElementById("findings").innerHTML =
+      `<div class="group-label">Explanation</div><div class="f">${esc(r.text)}</div>`;
+    s.textContent = "Done.";
+  } catch (e) {
+    s.className = "status err";
+    s.textContent = "Explanation needs the desktop app running with a model configured.";
+  }
+};
+
+document.getElementById("btn-full").onclick = async () => {
+  const s = document.getElementById("status");
+  const btn = document.getElementById("btn-full");
+  try {
+    let text = lastText;
+    if (!text) {
+      const got = await getBody();
+      text = got.text;
+      lastPages = got.pages || 0;
+      lastBlocks = got.blocks || null;
+      if (!text || !text.trim()) {
+        const d = diagnoseEmpty(got);
+        s.className = "status err";
+        s.textContent = d.message;
+        return;
+      }
+    }
+    lastText = text;
+    btn.disabled = true;
+    s.className = "status";
+    s.textContent = "Running the full review. This calls the AI and takes up to a minute.";
+    const result = await post("/analyze", {
+      text, blocks: lastBlocks, page_count: lastPages });
+    window.__ranFull = true;
+    render(result);
+    s.textContent = result.ai_skipped
+      ? "No AI call was made: there was not enough text in the document to "
+        + "review, so you were not charged for it."
+      : "Full review complete. Statutory findings were produced locally; "
+        + "AI findings used your configured provider.";
+  } catch (e) {
+    s.className = "status err";
+    s.textContent = "The full review needs ContractShield running with a model configured.";
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+// French. Clause-level rather than document-level: a lawyer wants
+// the French of the term being negotiated, inserted beside the
+// English as a tracked change, not a translated copy of the whole
+// agreement.
+document.getElementById("btn-french").onclick = async () => {
+  const s = document.getElementById("status");
+  const sel = await getSelection();
+  const text = (sel && sel.text) || "";
+  if (!text.trim()) {
+    s.className = "status err";
+    s.textContent = "Select the clause you want in French, then press again.";
+    return;
+  }
+  s.className = "status";
+  s.textContent = "Translating the selected clause...";
+  try {
+    const r = await post("/translate", { text, target: "fr" });
+    if (!r.ok) {
+      s.className = "status err";
+      s.textContent = r.reason || "Translation is unavailable.";
+      return;
+    }
+    window.__translation = r.text;
+    document.getElementById("findings").innerHTML =
+      `<div class="group-label">French</div>
+       <div class="f"><div class="body">${esc(r.text)}</div>
+       <div class="actions">
+         <button data-act="insert-fr">Insert after the clause</button>
+       </div></div>
+       <div class="coverage">${esc(r.disclosure)}</div>`;
+    s.textContent = "Translated. Review before inserting.";
+  } catch (e) {
+    s.className = "status err";
+    s.textContent = "Translation needs ContractShield running with a model configured.";
+  }
+};
+
+// Compare. Answers the question a reviewer actually has in front of
+// a clause: is this what we usually accept, and if not what do we
+// normally say instead? The statutory and firm-policy halves are
+// deterministic and need no model.
+document.getElementById("btn-compare").onclick = async () => {
+  const s = document.getElementById("status");
+  const sel = await getSelection();
+  const text = (sel && sel.text) || "";
+  if (!text.trim()) {
+    s.className = "status err";
+    s.textContent = "Select the clause you want compared, then press again.";
+    return;
+  }
+  s.className = "status";
+  s.textContent = "Comparing against your positions and precedent...";
+  try {
+    const r = await post("/compare", { text });
+    let html = `<div class="group-label">Comparison</div>`;
+    (r.statutory || []).forEach(f => {
+      html += `<div class="f">
+        <span class="tag t-void">${esc(f.risk)}</span>
+        <span class="tag t-void">Verified against statute</span>
+        <div class="clause">${esc(f.clause_label)}</div>
+        <div class="body">${esc(f.finding)}</div></div>`;
+    });
+    (r.policy || []).forEach(p => {
+      html += `<div class="f">
+        <span class="tag t-pol">Your firm's position</span>
+        <div class="clause">${esc(p.clause)}</div>
+        <div class="body">Preferred: ${esc(p.preferred)}${
+          p.maximum ? ` &middot; Maximum: ${esc(p.maximum)}` : ""}</div></div>`;
+    });
+    if (r.explanation) {
+      html += `<div class="f"><div class="body">${esc(r.explanation)}</div></div>`;
+    }
+    if (!r.statutory.length && !r.policy.length && !r.explanation) {
+      html += `<div class="status">Nothing in your positions or the statutory
+               rules bears on this clause.</div>`;
+    }
+    document.getElementById("findings").innerHTML = html;
+    s.textContent = "Compared.";
+  } catch (e) {
+    s.className = "status err";
+    s.textContent = "Comparison needs ContractShield running.";
+  }
+};
+
+// ── Action buttons ───────────────────────────────────────────
+// These were silently dead in two different ways.
+//
+//   1. "Find in document" ran Word.search() with no error handling.
+//      Word treats ^ [ ] ? * as wildcards and rejects a search
+//      string over 255 characters, so a quote lifted from a scanned
+//      form — full of dotted leaders and stray marks — threw, the
+//      exception killed the whole click handler, and nothing
+//      happened with no message.
+//
+//   2. "Go to clause" swallowed every error with an empty catch and
+//      then reported "Selected in the document" regardless. A
+//      failure and a success looked identical.
+//
+// Now: every action reports what it did or why it could not, and no
+// action claims success it did not achieve.
+
+function setStatus(text, isError) {
+  const s = document.getElementById("status");
+  s.className = isError ? "status err" : "status";
+  s.textContent = text;
+}
+
+// Word's search treats these as wildcards and rejects overlong
+// strings. A quote from a scanned document is full of them.
+function searchable(text) {
+  if (!text) return "";
+  let t = text.replace(/[\^\[\]?*~<>()"\u201c\u201d]/g, " ")
+              .replace(/\.{2,}/g, " ")
+              .replace(/_{2,}/g, " ")
+              .replace(/\s+/g, " ")
+              .trim();
+  // Word matches literally, so a long fragment is more likely to
+  // fail than a short distinctive one.
+  if (t.length > 120) {
+    const words = t.split(" ");
+    t = words.slice(0, 12).join(" ");
+  }
+  return t.length >= 4 ? t : "";
+}
+
+async function selectByLocator(locator) {
+  let found = false;
+  await Word.run(async c => {
+    if (locator.table_index >= 0) {
+      const tables = c.document.body.tables;
+      tables.load("items");
+      await c.sync();
+      const t = tables.items[locator.table_index];
+      if (!t) return;
+      const cell = t.getCell(locator.row_index, locator.cell_index);
+      cell.load("body");
+      await c.sync();
+      cell.body.select();
+      found = true;
+    } else {
+      const paras = c.document.body.paragraphs;
+      paras.load("items");
+      await c.sync();
+      const p = paras.items[locator.paragraph_index];
+      if (!p) return;
+      p.select();
+      found = true;
+    }
+    await c.sync();
+  });
+  return found;
+}
+
+async function selectByQuote(quote) {
+  const needle = searchable(quote);
+  if (!needle) return false;
+  let found = false;
+  await Word.run(async c => {
+    const res = c.document.body.search(needle, {
+      matchCase: false, ignorePunct: true, ignoreSpace: true
+    });
+    res.load("items");
+    await c.sync();
+    if (res.items.length) {
+      res.items[0].select();
+      found = true;
+    }
+    await c.sync();
+  });
+  return found;
+}
+
+document.getElementById("findings").addEventListener("click", async ev => {
+  const btn = ev.target.closest("button");
+  if (!btn) return;
+
+  const row = btn.closest(".f");
+  const id = row ? row.dataset.id : "";
+  const f = (window.__findings || []).find(x => x.finding_id === id);
+  const act = btn.dataset.act;
+
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = "Working\u2026";
+
+  try {
+    if (act === "insert-fr") {
+      const french = window.__translation;
+      if (!french) { setStatus("Nothing to insert.", true); return; }
+      await Word.run(async c => {
+        c.document.changeTrackingMode = Word.ChangeTrackingMode.trackAll;
+        // After the selection, not replacing it: a bilingual
+        // agreement carries BOTH versions.
+        c.document.getSelection()
+         .insertParagraph(french, Word.InsertLocation.after);
+        await c.sync();
+      });
+      setStatus("French inserted after the clause as a tracked change.");
+      return;
+    }
+
+    if (act === "goto" || act === "find") {
+      const ev0 = (f && f.evidence || []).find(e => e.locator &&
+        (e.locator.paragraph_index >= 0 || e.locator.table_index >= 0));
+
+      // The host's own pointer first, the quote only as a fallback.
+      if (ev0 && await selectByLocator(ev0.locator)) {
+        setStatus("Selected in the document.");
+        return;
+      }
+
+      const quote = btn.dataset.q ||
+        ((f && f.evidence || []).map(e => e.quote).filter(Boolean)[0] || "");
+      if (await selectByQuote(quote)) {
+        setStatus("Found in the document.");
+        return;
+      }
+
+      setStatus("Could not locate this in the document. The text was read " +
+                "from a scan or a converted PDF, so the wording here may " +
+                "not match the page exactly.", true);
+      return;
+    }
+
+    if (act === "fix") {
+      if (!f || !f.alternative_language) {
+        setStatus("There is no replacement clause for this finding.", true);
+        return;
+      }
+      const ev0 = (f.evidence || []).find(e => e.locator &&
+        e.locator.paragraph_index >= 0);
+
+      let done = false;
+      await Word.run(async c => {
+        c.document.changeTrackingMode = Word.ChangeTrackingMode.trackAll;
+
+        // Replace the paragraph the finding actually came from.
+        // Search was the only option before, and it silently
+        // replaced the wrong text whenever the same words appeared
+        // twice in the document.
+        if (ev0) {
+          const paras = c.document.body.paragraphs;
+          paras.load("items");
+          await c.sync();
+          const p = paras.items[ev0.locator.paragraph_index];
+          if (p) {
+            p.insertText(f.alternative_language, Word.InsertLocation.replace);
+            await c.sync();
+            done = true;
+            return;
+          }
+        }
+
+        const needle = searchable(
+          (f.evidence || []).map(e => e.quote).filter(Boolean)[0] || "");
+        if (needle) {
+          const res = c.document.body.search(needle, {
+            matchCase: false, ignorePunct: true, ignoreSpace: true
+          });
+          res.load("items");
+          await c.sync();
+          if (res.items.length) {
+            res.items[0].insertText(f.alternative_language,
+                                    Word.InsertLocation.replace);
+            await c.sync();
+            done = true;
+            return;
+          }
+        }
+
+        // Nothing to aim at. Insert at the cursor rather than
+        // guessing at a paragraph — a wrong replacement is worse
+        // than none.
+        const sel = c.document.getSelection();
+        sel.insertParagraph(f.alternative_language,
+                            Word.InsertLocation.after);
+        await c.sync();
+      });
+
+      setStatus(done
+        ? "Replacement inserted as a tracked change. Review it before accepting."
+        : "The original clause could not be located, so the replacement was "
+          + "inserted at your cursor as a tracked change. Move or delete it "
+          + "as needed.");
+      return;
+    }
+  } catch (err) {
+    setStatus("Word refused that action: " +
+              (err && err.message ? err.message : String(err)), true);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = label;
+  }
+});
+</script>
+</body>
+</html>
