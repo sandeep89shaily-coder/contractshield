@@ -61,7 +61,7 @@ if not os.environ.get("DEEPSEEK_API_KEY"):
     st.error("Analysis service is not configured.")
     st.stop()
 
-workspace=st.sidebar.radio("Workspace",["Dashboard","Review Contract","Deadlines and Obligations","Ask Your Contract","Financial Intelligence","Negotiation Centre","Compare Contracts","Draft Agreement","Privacy Centre","Export Centre"])
+workspace=st.sidebar.radio("Workspace",["Dashboard","Review Contract","Deadlines and Obligations","Both Parties","Ask Your Contract","Financial Intelligence","Negotiation Centre","Compare Contracts","Draft Agreement","Privacy Centre","Export Centre"])
 with st.sidebar:
     st.markdown("### Active contract")
     uploaded = st.file_uploader("Upload your contract", type=["pdf", "docx", "txt"])
@@ -107,7 +107,7 @@ if st.sidebar.button("Analyze my contract", type="primary"):
 result = st.session_state.get("web_result")
 context = result.get("review_context", {}) if result else {}
 st.header(workspace)
-if not result and workspace in ("Dashboard","Review Contract","Ask Your Contract","Financial Intelligence","Negotiation Centre","Export Centre"):
+if not result and workspace in ("Dashboard","Review Contract","Deadlines and Obligations","Both Parties","Ask Your Contract","Financial Intelligence","Negotiation Centre","Export Centre"):
     st.info("Upload a nonconfidential sample in the sidebar and analyze it to begin.")
     if workspace=="Dashboard":
         st.subheader("Start your first review")
@@ -192,6 +192,22 @@ if result and workspace == "Deadlines and Obligations":
                 st.text(timing["stated"]+" | "+timing["kind"].replace("_"," ")+( " | "+timing["date"] if timing["date"] else ""))
     if not obligations.get("items"):
         st.caption("No candidates displayed; this does not establish that deadlines or obligations are absent.")
+if result and workspace == "Both Parties":
+    from web_perspectives import dual_perspectives
+    perspectives=dual_perspectives(result)
+    st.caption(perspectives["note"])
+    for row in perspectives["items"]:
+        with st.expander(str(row["index"])+". "+row["topic"]):
+            st.text("Original wording: "+row["evidence"])
+            left,right=st.columns(2)
+            left.markdown("**Seller / supplier interests**")
+            left.text(row["seller"])
+            right.markdown("**Buyer / customer interests**")
+            right.text(row["buyer"])
+            st.markdown("**Balanced discussion point**")
+            st.text(row["discussion"])
+    if not perspectives["items"]:
+        st.caption("No supported discussion topics displayed.")
 if result and workspace == "Financial Intelligence":
     st.subheader("Financial terms to review")
     for signal in result.get("financial_signals", []):
