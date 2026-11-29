@@ -6,6 +6,21 @@ from pathlib import Path
 from collections import Counter
 from web_review import review
 
+def safe_error_reason(exc):
+    allowed = {"Invalid model output; no completed review generated.",
+               "Invalid questions in model output.", "Invalid clause recommendation.",
+               "Incomplete clause recommendation.", "Model quoted text not present in the contract.",
+               "Invalid risk or priority.", "Duplicate clause recommendation.",
+               "Model declined the request.", "Unexpected model completion status.",
+               "Model returned no final answer.", "Model exceeded the output budget after retry.",
+               "Potential personal information detected. Use an anonymized synthetic sample.",
+               "Unsupported contract type."}
+    if isinstance(exc, json.JSONDecodeError):
+        return "Malformed model JSON"
+    if type(exc) is ValueError and str(exc) in allowed:
+        return str(exc)
+    return "Unclassified failure; raw exception suppressed"
+
 def evaluate(case, caller):
     start = time.monotonic()
     try:
@@ -23,6 +38,7 @@ def evaluate(case, caller):
     except Exception as exc:
         return {"id": case["id"], "status": "failed",
                 "error_type": type(exc).__name__,
+                "error_reason": safe_error_reason(exc),
                 "elapsed_seconds": round(time.monotonic()-start, 3)}
 
 def main():
