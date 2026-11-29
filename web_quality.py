@@ -16,7 +16,7 @@ def risk_indicator(issues, rule_findings=()):
     score = round(100 * (1 - math.exp(-total)))
     # Only explicit high/critical statutory rule signals receive a floor.
     for f in rule_findings:
-        if f.get("kind") == "statutory" and f.get("risk", "").lower() in ("high", "critical"):
+        if f.get("kind", "").lower() == "statutory" and f.get("risk", "").lower() in ("high", "critical"):
             score = max(score, 70)
     return min(99, score)
 
@@ -60,3 +60,12 @@ def risk_band(score, issues, findings):
     if not issues and not findings:
         return "No findings reported — not a safety clearance"
     return "High" if score >= 65 else "Moderate" if score >= 30 else "Lower"
+
+def financial_signals(text):
+    """Extract explicit payment periods and uncapped-liability language, not a loss forecast."""
+    signals = []
+    for match in re.finditer(r"\b(?:payment|invoices?)\b[^.\n;]{0,100}?\bwithin\s+(\d{1,4})\s+days\b", text, re.I):
+        signals.append({"type": "payment_period", "days": int(match.group(1)), "evidence": match.group(0)})
+    for match in re.finditer(r"\bunlimited liability\b|\bliability without limitation\b", text, re.I):
+        signals.append({"type": "potential_uncapped_liability", "evidence": match.group(0), "note": "No reliable maximum loss can be calculated from this phrase alone; check other provisions."})
+    return signals
