@@ -44,6 +44,15 @@ def make_pdf(result):
             add("Evidence: " + finding["quote"])
         if finding["suggestion"]:
             add("Suggested wording: " + finding["suggestion"])
+    add("Second-pass drafting review", "Heading2")
+    audit = result.get("second_pass", {})
+    if audit.get("status") == "completed":
+        if not audit["warnings"]:
+            add("No additional concerns reported by the model critique; not a legal clearance.")
+        for warning in audit["warnings"]:
+            add("Recommendation " + str(warning["issue_index"] + 1) + ": " + warning["concern"])
+    elif audit.get("status") == "unavailable":
+        add("Second-pass critique unavailable. Recommendations have not received this additional check.")
     add("Relevant drafting references", "Heading2")
     for ref in result.get("drafting_references", []):
         add(ref["authority"] + " | Checked: " + ref["checked"])
