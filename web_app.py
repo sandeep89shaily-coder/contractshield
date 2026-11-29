@@ -287,3 +287,24 @@ with st.expander("Compare English and French contract versions"):
                 st.caption("No discrepancies detected by these limited checks.")
         except Exception:
             st.warning("Provide two readable documents within preview limits.")
+
+with st.expander("Local OCR and redaction preview"):
+    st.caption("Synthetic or public samples only. Scanned PDF extraction is local to the application host. No AI calls. Review all extracted text against the original; OCR may miss content.")
+    privacy_file=st.file_uploader("Sample to prepare",type=["pdf","docx","txt"],key="privacy_preview")
+    use_ocr=st.checkbox("Use local OCR for PDF pages with sparse text (maximum 10 pages)")
+    if st.button("Prepare redacted preview"):
+        try:
+            from web_privacy import redact_preview
+            from web_ocr import extract_scan
+            data=privacy_file.getvalue()
+            extracted=extract_scan(data) if use_ocr and privacy_file.name.lower().endswith(".pdf") else read_document(privacy_file.name,data)
+            prepared=redact_preview(extracted)
+            st.warning(prepared["note"])
+            for category,count in prepared["counts"].items():
+                st.text(category+": "+str(count))
+            if prepared["remaining_categories"]:
+                st.warning("Patterns remain: "+", ".join(prepared["remaining_categories"]))
+            st.text(prepared["text"])
+            st.download_button("Download redacted text for manual review",prepared["text"],"redacted-preview.txt","text/plain")
+        except Exception:
+            st.warning("Local preparation failed; no partial result is available.")
