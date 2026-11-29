@@ -1,5 +1,6 @@
 """Browser-only restricted ContractShield preview."""
 import hmac
+import hashlib
 import os
 import streamlit as st
 
@@ -44,6 +45,10 @@ if role == "Other":
 province = st.selectbox("Governing province", ["Ontario"])
 st.caption("Preview: readable text documents only; 10 MB, 60 PDF pages, 60,000 characters. No confidential documents.")
 
+fingerprint = (hashlib.sha256(uploaded.getvalue()).hexdigest(), uploaded.name, role, province) if uploaded else None
+if st.session_state.get("review_fingerprint") != fingerprint:
+    st.session_state.pop("web_result", None)
+
 if st.button("Analyze my contract", type="primary"):
     st.session_state.pop("web_result", None)
     if not uploaded or not role.strip():
@@ -62,6 +67,7 @@ if st.button("Analyze my contract", type="primary"):
                         raise ValueError("Incomplete model response.")
                     return "".join(getattr(block, "text", "") for block in response.content)
                 st.session_state["web_result"] = review(text, province, role, caller)
+                st.session_state["review_fingerprint"] = fingerprint
         except Exception:
             st.error("Review could not be completed. Check the document limits, readability and preview restrictions, or try again.")
 
