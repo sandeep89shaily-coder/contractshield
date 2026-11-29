@@ -175,6 +175,22 @@ if result:
         with st.expander("Draft negotiation email"):
             st.text(email)
             st.download_button("Download email draft", email, "negotiation-draft.txt", "text/plain")
+    with st.expander("Ask about this contract"):
+        st.caption("Synthetic or public samples only. Each question makes an additional paid AI request. Answers are interpretations, not legal clearance.")
+        question = st.text_input("Question about the reviewed agreement", max_chars=500)
+        if st.button("Ask contract question"):
+            try:
+                from web_questions import answer_question
+                from web_model import complete_review
+                client = build_client(PROVIDER_DEEPSEEK)
+                model = DEEPSEEK_MODELS["DeepSeek Flash"][PROVIDER_DEEPSEEK]
+                answer = answer_question(read_document(uploaded.name, uploaded.getvalue()), question, context,
+                                         lambda a,b,c: complete_review(client,model,a,b,c))
+                st.text(answer["answer"])
+                for quote in answer["evidence"]:
+                    st.text("Source: "+quote)
+            except Exception:
+                st.warning("No validated answer could be produced.")
     st.subheader("Questions to resolve")
     for question in result["questions"]:
         st.text(question)
