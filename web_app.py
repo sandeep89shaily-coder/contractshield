@@ -100,6 +100,15 @@ if result:
             st.caption("Recovered rule reference (not independently revalidated): " + finding["authority"])
         if finding["suggestion"]:
             st.text(finding["suggestion"])
+    st.subheader("Second-pass drafting review")
+    audit = result.get("second_pass", {})
+    if audit.get("status") == "completed":
+        if not audit["warnings"]:
+            st.caption("No additional concerns reported by the model critique; not a legal clearance.")
+        for warning in audit["warnings"]:
+            st.warning("Recommendation " + str(warning["issue_index"] + 1) + ": " + warning["concern"])
+    elif audit.get("status") == "unavailable":
+        st.warning("Second-pass critique unavailable. Recommendations have not received this additional check.")
     st.subheader("Relevant drafting references")
     for ref in result.get("drafting_references", []):
         st.markdown(f"[{ref['authority']}]({ref['url']})")
