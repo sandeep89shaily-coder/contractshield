@@ -1,0 +1,53 @@
+"""Render the validated web result without storing files."""
+from io import BytesIO
+from xml.sax.saxutils import escape
+
+def make_pdf(result):
+    from reportlab.lib import colors
+    from reportlab.lib.styles import getSampleStyleSheet
+    from reportlab.lib.pagesizes import letter
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
+    buf = BytesIO()
+    styles = getSampleStyleSheet()
+    styles["Title"].textColor = colors.HexColor("#234b80")
+    styles["Heading2"].textColor = colors.HexColor("#234b80")
+    story = []
+    def add(value, style="BodyText"):
+        story.append(Paragraph(escape(str(value)).replace("\n", "<br/>"), styles[style]))
+        story.append(Spacer(1, 6))
+    add("ContractShield | Contract review", "Title")
+    add("Restricted preview - nonconfidential samples only")
+    add("Risk screening indicator: " + str(result["risk_indicator"]) + "/100", "Heading2")
+    add(result["disclaimer"])
+    add("Contract summary", "Heading2")
+    add(result["summary"])
+    add("Clause recommendations", "Heading2")
+    for index, item in enumerate(result["issues"], 1):
+        add(f"{index}. {item['title']}", "Heading3")
+        add(f"Risk: {item['risk']} | Priority: {item['priority']}")
+        for label, key in (("Original provision", "quote"), ("Risk explanation", "explanation"), ("Recommended replacement", "replacement"), ("Rationale", "rationale"), ("Compromise wording", "fallback")):
+            add(label, "Heading4")
+            add(item[key] or "Proposed addition (no original provision)")
+    add("Rule-based screening findings", "Heading2")
+    for finding in result["rule_findings"]:
+        add(finding["issue"])
+        if finding["authority"]:
+            add("Recovered rule reference (not independently revalidated): " + finding["authority"])
+        if finding["quote"]:
+            add("Evidence: " + finding["quote"])
+        if finding["suggestion"]:
+            add("Suggested wording: " + finding["suggestion"])
+    add("Questions to resolve", "Heading2")
+    for question in result["questions"]:
+        add(question)
+    add("Limitations", "Heading2")
+    add(result["disclaimer"])
+    def footer(canvas, doc):
+        canvas.setFont("Helvetica", 9)
+        canvas.setFillColor(colors.HexColor("#555555"))
+        canvas.drawString(54, 30, "ContractShield | Restricted preview")
+        canvas.drawRightString(letter[0]-54, 30, str(doc.page))
+    SimpleDocTemplate(buf, pagesize=letter, leftMargin=54, rightMargin=54,
+                      topMargin=48, bottomMargin=48, title="ContractShield review").build(
+                          story, onFirstPage=footer, onLaterPages=footer)
+    return buf.getvalue()
