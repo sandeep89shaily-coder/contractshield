@@ -1,7 +1,8 @@
 """Browser-only restricted ContractShield preview."""
-import hmac
 import hashlib
 import os
+from time import monotonic
+from web_access import ACCESS
 import streamlit as st
 
 st.set_page_config(page_title="ContractShield Web", page_icon="⚖️", layout="centered")
@@ -12,16 +13,25 @@ password = os.environ.get("CONTRACTSHIELD_PREVIEW_PASSWORD", "")
 if not password:
     st.error("Preview is not configured.")
     st.stop()
+if st.session_state.get("preview_authorized") and not ACCESS.valid_session(st.session_state.get("auth_issued"),st.session_state.get("auth_touched")):
+    st.session_state.clear()
+    st.warning("Preview session expired. Sign in again.")
 if not st.session_state.get("preview_authorized"):
     supplied = st.text_input("Preview access password", type="password")
     if st.button("Unlock preview"):
-        if hmac.compare_digest(supplied.encode(), password.encode()):
+        decision=ACCESS.login(supplied,password)
+        if decision=="authorized":
             st.session_state["preview_authorized"] = True
+            st.session_state["auth_issued"] = st.session_state["auth_touched"] = monotonic()
             st.rerun()
+        elif decision=="throttled":
+            st.error("Too many failed attempts. Try again after the five-minute window.")
         else:
             st.error("Access denied.")
     st.stop()
 
+st.session_state["auth_touched"]=monotonic()
+st.sidebar.caption("Restricted preview: 30-minute idle timeout; 4-hour maximum session. Shared request limit applies.")
 if st.sidebar.button("Sign out"):
     st.session_state.clear()
     st.rerun()
@@ -62,12 +72,12 @@ if st.button("Analyze my contract", type="primary"):
         try:
             with st.spinner("Reviewing contract and drafting recommendations..."):
                 text = read_document(uploaded.name, uploaded.getvalue())
-                client = build_client(PROVIDER_DEEPSEEK)
+                client = build_client(PROVIDER_DEEPSEEK).with_options(max_retries=0,timeout=180.0)
                 model = os.environ.get("DEEPSEEK_MODEL", DEEPSEEK_MODELS["DeepSeek Flash"][PROVIDER_DEEPSEEK])
                 if model not in {v[PROVIDER_DEEPSEEK] for v in DEEPSEEK_MODELS.values()}:
                     raise ValueError("Unsupported configured model.")
                 def caller(system, user, max_tokens):
-                    return complete_review(client, model, system, user, max_tokens)
+                    return complete_review(client, model, system, user, max_tokens, before_request=ACCESS.reserve_request)
                 st.session_state["web_result"] = review(text, province, role, guarded_caller(caller), selected_type)
                 st.session_state["review_fingerprint"] = fingerprint
         except Exception as exc:
@@ -206,10 +216,10 @@ if result:
         if st.button("Ask contract question"):
             try:
                 from web_questions import answer_question
-                client = build_client(PROVIDER_DEEPSEEK)
+                client = build_client(PROVIDER_DEEPSEEK).with_options(max_retries=0,timeout=180.0)
                 model = DEEPSEEK_MODELS["DeepSeek Flash"][PROVIDER_DEEPSEEK]
                 answer = answer_question(read_document(uploaded.name, uploaded.getvalue()), question, context,
-                                         guarded_caller(lambda a,b,c: complete_review(client,model,a,b,c)))
+                                         guarded_caller(lambda a,b,c: complete_review(client,model,a,b,c,before_request=ACCESS.reserve_request)))
                 st.text(answer["answer"])
                 for quote in answer["evidence"]:
                     st.text("Source: "+quote)
@@ -299,9 +309,9 @@ with st.expander("Draft a synthetic commercial agreement"):
     requirements=st.text_area("Synthetic requirements, one per line",max_chars=4000)
     if st.button("Generate preliminary draft"):
         try:
-            client=build_client(PROVIDER_DEEPSEEK)
+            client=build_client(PROVIDER_DEEPSEEK).with_options(max_retries=0,timeout=180.0)
             model=DEEPSEEK_MODELS["DeepSeek Flash"][PROVIDER_DEEPSEEK]
-            draft=generate_sample(draft_type,draft_role,requirements,guarded_caller(lambda a,b,c:complete_review(client,model,a,b,c)))
+            draft=generate_sample(draft_type,draft_role,requirements,guarded_caller(lambda a,b,c:complete_review(client,model,a,b,c,before_request=ACCESS.reserve_request)))
             st.warning(draft["note"])
             st.text(draft["text"])
             for finding in draft["findings"]:
