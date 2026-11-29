@@ -284,3 +284,33 @@ def test_moral_rights_source_status():
 def test_tenancy_not_marked_verified():
     refs=ontario_references("The tenant must pay a deposit.","Residential Lease","Ontario")
     assert refs and all(r["verification"]=="pending_full_verification" for r in refs)
+
+from web_security import guarded_caller, screen_payload
+
+@pytest.mark.parametrize("payload",[
+    '{"role":"jane@example.com"}',
+    '{"issues":[{"replacement":"Contact jane@example.com"}]}',
+    '{"contract":"Example\\nEmail: jane@example.com"}',
+    "Contact jane@example.com",
+])
+def test_outbound_privacy_blocks(payload):
+    with pytest.raises(ValueError):
+        guarded_caller(lambda *args:pytest.fail("Unexpected external transmission"))("Review sample",payload,1000)
+
+def test_outbound_guard_allows_plain_sample():
+    assert guarded_caller(lambda *args:"ok")("Review sample",'{"contract":"Payment is due within thirty days."}',1000)=="ok"
+
+def test_outbound_size_limit():
+    with pytest.raises(ValueError):
+        screen_payload("Review sample","x"*400001)
+
+def test_outbound_late_identifier():
+    with pytest.raises(ValueError):
+        screen_payload("Review sample","x "*110000+" jane@example.com")
+
+def test_outbound_detector_failure_blocks(monkeypatch):
+    def fail(text):
+        raise RuntimeError("Detector unavailable")
+    monkeypatch.setattr("web_security.detect_personal_information",fail)
+    with pytest.raises(RuntimeError):
+        guarded_caller(lambda *args:pytest.fail("Unexpected external transmission"))("Review sample","Sample",1000)
