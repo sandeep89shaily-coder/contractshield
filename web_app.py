@@ -117,9 +117,10 @@ if result:
     elif audit.get("status") == "unavailable":
         st.warning("Second-pass critique unavailable. Recommendations have not received this additional check.")
     st.subheader("Relevant drafting references")
+    from web_authorities import verification_label
     for ref in result.get("drafting_references", []):
         st.markdown(f"[{ref['authority']}]({ref['url']})")
-        st.caption(ref["note"] + " | Checked: " + ref["checked"])
+        st.caption(ref["note"] + " | " + verification_label(ref) + " | Review date: " + ref["checked"])
     st.subheader("Financial terms to review")
     for signal in result.get("financial_signals", []):
         st.text(signal["evidence"])
