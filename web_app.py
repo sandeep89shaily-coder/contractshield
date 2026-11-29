@@ -92,6 +92,7 @@ if result:
         for title, key in [("Original clause", "quote"), ("Risk explanation", "explanation"), ("Recommended replacement", "replacement"), ("Why this helps", "rationale"), ("Compromise wording", "fallback")]:
             st.markdown("**" + title + "**")
             st.text(item[key] or "Proposed addition (no original clause)")
+        st.caption("Draft status: " + item.get("release_status", "draft_for_review").replace("_", " "))
         for warning in item.get("quality_warnings", []):
             st.warning(warning)
     for warning in result.get("consistency_warnings", []):
@@ -105,7 +106,8 @@ if result:
             st.caption("Recovered rule reference (not independently revalidated): " + finding["authority"])
         if finding["suggestion"]:
             st.text(finding["suggestion"])
-    st.subheader("Second-pass drafting review")
+    st.subheader("Drafting quality review")
+    st.caption("Correction status: " + result.get("repair", {}).get("status", "not recorded"))
     audit = result.get("second_pass", {})
     if audit.get("status") == "completed":
         if not audit["warnings"]:
