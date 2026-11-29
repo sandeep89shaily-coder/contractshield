@@ -169,6 +169,8 @@ def provider_disclosure(provider: str) -> str:
 def credentials_ready(provider: str, anthropic_api_key: str,
                       aws_access_key_id: str, aws_secret_access_key: str) -> bool:
     """True when enough credentials exist to attempt a call."""
+    if provider == PROVIDER_DEEPSEEK:
+        return bool(os.environ.get("DEEPSEEK_API_KEY", ""))
     if provider == PROVIDER_BEDROCK:
         if aws_access_key_id and aws_secret_access_key:
             return True
