@@ -1,0 +1,95 @@
+"""Browser-only restricted ContractShield preview."""
+import hmac
+import os
+import streamlit as st
+
+st.set_page_config(page_title="ContractShield Web", page_icon="⚖️", layout="centered")
+st.title("ContractShield")
+st.caption("Understand your contract before you sign.")
+
+password = os.environ.get("CONTRACTSHIELD_PREVIEW_PASSWORD", "")
+if not password:
+    st.error("Preview is not configured.")
+    st.stop()
+if not st.session_state.get("preview_authorized"):
+    supplied = st.text_input("Preview access password", type="password")
+    if st.button("Unlock preview"):
+        if hmac.compare_digest(supplied.encode(), password.encode()):
+            st.session_state["preview_authorized"] = True
+            st.rerun()
+        else:
+            st.error("Access denied.")
+    st.stop()
+
+if st.sidebar.button("Sign out"):
+    st.session_state.clear()
+    st.rerun()
+
+st.warning("Restricted testing only. Use synthetic or public nonconfidential contracts. Text is transmitted to DeepSeek for analysis; processing location, retention and data use have not been validated for confidential work.")
+if not st.checkbox("I confirm that my sample contains no confidential or personal information.", key="preview_consent"):
+    st.session_state.pop("web_result", None)
+    st.stop()
+
+from web_review import read_document, review
+from ai_provider import build_client, PROVIDER_DEEPSEEK, DEEPSEEK_MODELS
+
+if not os.environ.get("DEEPSEEK_API_KEY"):
+    st.error("Analysis service is not configured.")
+    st.stop()
+
+uploaded = st.file_uploader("Upload your contract", type=["pdf", "docx", "txt"])
+role = st.selectbox("Which party are you?", ["", "Buyer / customer", "Seller / supplier", "Employee", "Employer", "Tenant", "Landlord", "Other"])
+if role == "Other":
+    role = st.text_input("Your role in this contract", max_chars=100)
+province = st.selectbox("Governing province", ["Ontario"])
+st.caption("Preview: readable text documents only; 10 MB, 60 PDF pages, 60,000 characters. No confidential documents.")
+
+if st.button("Analyze my contract", type="primary"):
+    st.session_state.pop("web_result", None)
+    if not uploaded or not role.strip():
+        st.error("Provide a contract and select your role.")
+    else:
+        try:
+            with st.spinner("Reviewing contract and drafting recommendations..."):
+                text = read_document(uploaded.name, uploaded.getvalue())
+                client = build_client(PROVIDER_DEEPSEEK)
+                model = os.environ.get("DEEPSEEK_MODEL", DEEPSEEK_MODELS["DeepSeek Flash"][PROVIDER_DEEPSEEK])
+                if model not in {v[PROVIDER_DEEPSEEK] for v in DEEPSEEK_MODELS.values()}:
+                    raise ValueError("Unsupported configured model.")
+                def caller(system, user, max_tokens):
+                    response = client.messages.create(model=model, system=system, max_tokens=max_tokens, messages=[{"role": "user", "content": user}])
+                    if getattr(response, "stop_reason", None) != "end_turn":
+                        raise ValueError("Incomplete model response.")
+                    return "".join(getattr(block, "text", "") for block in response.content)
+                st.session_state["web_result"] = review(text, province, role, caller)
+        except Exception:
+            st.error("Review could not be completed. Check the document limits, readability and preview restrictions, or try again.")
+
+result = st.session_state.get("web_result")
+if result:
+    st.metric("Risk screening indicator", f"{result['risk_indicator']}/100")
+    st.subheader("Contract summary")
+    st.text(result["summary"])
+    for item in result["issues"]:
+        st.divider()
+        st.subheader(item["title"])
+        st.caption(f"{item['risk'].upper()} risk | {item['priority'].upper()} priority")
+        for title, key in [("Original clause", "quote"), ("Risk explanation", "explanation"), ("Recommended replacement", "replacement"), ("Why this helps", "rationale"), ("Compromise wording", "fallback")]:
+            st.markdown("**" + title + "**")
+            st.text(item[key] or "Proposed addition (no original clause)")
+    st.subheader("Rule-based screening findings")
+    for finding in result["rule_findings"]:
+        st.text(finding["issue"])
+        if finding["authority"]:
+            st.caption("Recovered rule reference (not independently revalidated): " + finding["authority"])
+        if finding["suggestion"]:
+            st.text(finding["suggestion"])
+    st.subheader("Questions to resolve")
+    for question in result["questions"]:
+        st.text(question)
+    st.info(result["disclaimer"])
+    import json
+    st.download_button("Download review (JSON)", json.dumps(result, ensure_ascii=False, indent=2), "contract-review.json", "application/json")
+    if st.button("Clear review"):
+        st.session_state.pop("web_result", None)
+        st.rerun()
