@@ -12,7 +12,9 @@ def risk_indicator(issues, rule_findings=()):
                else "missing:" + item["title"].casefold().strip())
         weight = weights[item["risk"]] * (1 if item["quote"] else .55)
         groups[key] = max(groups.get(key, 0), weight)
-    total = sum(groups.values())
+    existing = sum(v for k, v in groups.items() if not k.startswith("missing:"))
+    gaps = sum(v for k, v in groups.items() if k.startswith("missing:"))
+    total = existing + min(.50, gaps)
     score = round(100 * (1 - math.exp(-total)))
     # Only explicit high/critical statutory rule signals receive a floor.
     for f in rule_findings:
