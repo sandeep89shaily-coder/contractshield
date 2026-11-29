@@ -158,6 +158,15 @@ if result:
         st.caption(scenario["note"])
     from web_negotiation import browser_position, negotiation_email
     position = browser_position(result)
+    from web_negotiation import commercial_guidelines
+    guidelines=commercial_guidelines(context.get("contract_type",""))
+    if guidelines:
+        with st.expander("Illustrative commercial negotiation guidelines"):
+            for guideline in guidelines:
+                st.text(guideline["topic"])
+                for key,value in guideline["values"].items():
+                    st.text(key.title()+": "+value)
+                st.caption(guideline["note"])
     st.subheader("Negotiation priorities")
     st.caption(position["note"])
     for group, label in (("must_change","Essential changes"),("strongly_prefer","Preferred changes"),("can_accept","Flexible items")):
