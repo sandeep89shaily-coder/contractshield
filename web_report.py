@@ -20,6 +20,9 @@ def make_pdf(result):
     add("Risk screening indicator: " + str(result["risk_indicator"]) + "/100", "Heading2")
     add(result.get("risk_band", ""))
     add(result["disclaimer"])
+    context = result.get("review_context", {})
+    if context:
+        add("Contract type: " + (context.get("contract_type") or "Uncertain") + " | " + context.get("type_source", ""))
     add("Contract summary", "Heading2")
     add(result["summary"])
     add("Clause recommendations", "Heading2")
@@ -65,6 +68,8 @@ def make_pdf(result):
             add("Stated payment period: " + str(signal["days"]) + " days")
         if "note" in signal:
             add(signal["note"])
+    for amount in result.get("amount_signals", []):
+        add("Stated amount: " + amount["evidence"] + " (" + amount["currency"] + ")")
     add("Questions to resolve", "Heading2")
     for question in result["questions"]:
         add(question)
