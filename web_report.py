@@ -32,6 +32,7 @@ def make_pdf(result):
         for label, key in (("Original provision", "quote"), ("Risk explanation", "explanation"), ("Recommended replacement", "replacement"), ("Rationale", "rationale"), ("Compromise wording", "fallback")):
             add(label, "Heading4")
             add(item[key] or "Proposed addition (no original provision)")
+        add("Draft status: " + item.get("release_status", "draft_for_review").replace("_", " "))
         for warning in item.get("quality_warnings", []):
             add("Drafting check: " + warning)
     for warning in result.get("consistency_warnings", []):
@@ -47,7 +48,8 @@ def make_pdf(result):
             add("Evidence: " + finding["quote"])
         if finding["suggestion"]:
             add("Suggested wording: " + finding["suggestion"])
-    add("Second-pass drafting review", "Heading2")
+    add("Drafting quality review", "Heading2")
+    add("Correction status: " + result.get("repair", {}).get("status", "not recorded"))
     audit = result.get("second_pass", {})
     if audit.get("status") == "completed":
         if not audit["warnings"]:
