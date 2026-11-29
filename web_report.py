@@ -104,6 +104,17 @@ def make_pdf(result):
     for row in position["statutory_review"]:
         add("Statutory review required: " + row["issue"])
     add("Flagged, repaired or withheld drafts are excluded from this negotiation view.")
+    add("Deadlines and obligation candidates", "Heading2")
+    obligations=result.get("obligations",{})
+    if obligations.get("note"):
+        add(obligations["note"])
+    if obligations.get("limited"):
+        add("Candidate limit reached; review the entire agreement.")
+    for row in obligations.get("items",[]):
+        add(" / ".join(row["topics"]))
+        add(row["evidence"])
+        for timing in row["timing"]:
+            add(timing["stated"]+" | "+timing["kind"].replace("_"," ")+( " | "+timing["date"] if timing["date"] else ""))
     add("Questions to resolve", "Heading2")
     for question in result["questions"]:
         add(question)
