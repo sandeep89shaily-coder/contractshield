@@ -48,7 +48,8 @@ if st.sidebar.button("Sign out"):
 
 st.warning("Restricted testing only. Use synthetic or public nonconfidential contracts. Text is transmitted to DeepSeek for analysis; processing location, retention and data use have not been validated for confidential work.")
 if not st.checkbox("I confirm that my sample contains no confidential or personal information.", key="preview_consent"):
-    st.session_state.pop("web_result", None)
+    for key in ("web_result","review_fingerprint","saved_answer","saved_redline","saved_draft","saved_privacy"):
+        st.session_state.pop(key,None)
     st.stop()
 
 from web_review import read_document, review
@@ -75,10 +76,12 @@ with st.sidebar:
 
 fingerprint = (hashlib.sha256(uploaded.getvalue()).hexdigest(), uploaded.name, role, province, selected_type) if uploaded else None
 if st.session_state.get("review_fingerprint") != fingerprint:
-    st.session_state.pop("web_result", None)
+    for key in ("web_result","saved_answer","saved_redline"):
+        st.session_state.pop(key,None)
 
 if st.sidebar.button("Analyze my contract", type="primary"):
-    st.session_state.pop("web_result", None)
+    for key in ("web_result","saved_answer","saved_redline"):
+        st.session_state.pop(key,None)
     if not uploaded or not role.strip():
         st.error("Provide a contract and select your role.")
     else:
@@ -250,17 +253,22 @@ if result and workspace == "Ask Your Contract":
         st.caption("Synthetic or public samples only. Each question makes an additional paid AI request. Answers are interpretations, not legal clearance.")
         question = st.text_input("Question about the reviewed agreement", max_chars=500)
         if st.button("Ask contract question"):
+            st.session_state.pop("saved_answer",None)
             try:
                 from web_questions import answer_question
                 client = build_client(PROVIDER_DEEPSEEK).with_options(max_retries=0,timeout=180.0)
                 model = DEEPSEEK_MODELS["DeepSeek Flash"][PROVIDER_DEEPSEEK]
                 answer = answer_question(read_document(uploaded.name, uploaded.getvalue()), question, context,
                                          guarded_caller(lambda a,b,c: complete_review(client,model,a,b,c,before_request=ACCESS.reserve_request)))
-                st.text(answer["answer"])
-                for quote in answer["evidence"]:
-                    st.text("Source: "+quote)
+                st.session_state["saved_answer"]=(fingerprint,question,answer)
             except Exception:
                 st.warning("No validated answer could be produced.")
+        saved=st.session_state.get("saved_answer")
+        if saved and saved[0]==fingerprint:
+            st.caption("Last completed question: "+saved[1])
+            st.text(saved[2]["answer"])
+            for quote in saved[2]["evidence"]:
+                st.text("Source: "+quote)
 if result and workspace == "Export Centre":
     from web_report import make_pdf
     st.download_button("Download PDF report", make_pdf(result), "contract-review.pdf", "application/pdf")
@@ -279,22 +287,28 @@ if result and workspace == "Export Centre":
         with st.expander("Experimental full-document tracked redline"):
             st.caption("Exact whole-run edits only. Complex documents are unsupported. Review every amendment and skipped recommendation before use.")
             if st.button("Prepare full-document redline"):
+                st.session_state.pop("saved_redline",None)
                 try:
                     from web_docx_redline import apply_docx
                     redline, applied, skipped = apply_docx(uploaded.getvalue(),result)
-                    st.text("Applied recommendation numbers: "+str(applied))
-                    for index,reason in skipped:
-                        st.text(str(index)+": "+reason)
-                    if redline:
-                        st.download_button("Download review-only redlined copy",redline,"review-only-redline.docx","application/vnd.openxmlformats-officedocument.wordprocessingml.document")
-                    else:
-                        st.caption("No amendments met the exact-match criteria.")
+                    st.session_state["saved_redline"]=(fingerprint,redline,applied,skipped)
                 except Exception:
                     st.warning("Full-document export unavailable. Use the amendment schedule instead.")
+            saved=st.session_state.get("saved_redline")
+            if saved and saved[0]==fingerprint:
+                _,redline,applied,skipped=saved
+                st.text("Applied recommendation numbers: "+str(applied))
+                for index,reason in skipped:
+                    st.text(str(index)+": "+reason)
+                if redline:
+                    st.download_button("Download review-only redlined copy",redline,"review-only-redline.docx","application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+                else:
+                    st.caption("No amendments met the exact-match criteria.")
     import json
     st.download_button("Download review (JSON)", json.dumps(result, ensure_ascii=False, indent=2), "contract-review.json", "application/json")
     if st.button("Clear review"):
-        st.session_state.pop("web_result", None)
+        for key in ("web_result","saved_answer","saved_redline"):
+            st.session_state.pop(key,None)
         st.rerun()
 if workspace == "Compare Contracts":
     with st.expander("Compare two contract versions locally"):
@@ -358,40 +372,54 @@ if workspace == "Draft Agreement":
         draft_type=st.selectbox("Sample agreement type",DRAFT_TYPES)
         draft_role=st.selectbox("Drafting perspective",["Seller / supplier","Buyer / customer"])
         requirements=st.text_area("Synthetic requirements, one per line",max_chars=4000)
+        input_signature=(draft_type,draft_role,requirements)
         if st.button("Generate preliminary draft"):
+            st.session_state.pop("saved_draft",None)
             try:
                 client=build_client(PROVIDER_DEEPSEEK).with_options(max_retries=0,timeout=180.0)
                 model=DEEPSEEK_MODELS["DeepSeek Flash"][PROVIDER_DEEPSEEK]
                 draft=generate_sample(draft_type,draft_role,requirements,guarded_caller(lambda a,b,c:complete_review(client,model,a,b,c,before_request=ACCESS.reserve_request)))
-                st.warning(draft["note"])
-                st.text(draft["text"])
-                for finding in draft["findings"]:
-                    st.text(finding["issue"])
-                for conflict in draft["requirement_conflicts"]:
-                    st.warning(conflict["requirement"]+": "+conflict["issue"])
-                st.download_button("Download preliminary sample","DRAFT — REQUIRES QUALIFIED REVIEW\n\n"+draft["text"],"sample-draft.txt","text/plain")
+                st.session_state["saved_draft"]=(input_signature,draft)
             except Exception:
                 st.warning("Sample draft unavailable within preview limits.")
+        saved=st.session_state.get("saved_draft")
+        if saved and saved[0]==input_signature:
+            draft=saved[1]
+            st.warning(draft["note"])
+            st.text(draft["text"])
+            for finding in draft["findings"]:
+                st.text(finding["issue"])
+            for conflict in draft["requirement_conflicts"]:
+                st.warning(conflict["requirement"]+": "+conflict["issue"])
+            st.download_button("Download preliminary sample","DRAFT — REQUIRES QUALIFIED REVIEW\n\n"+draft["text"],"sample-draft.txt","text/plain")
+
 
 if workspace == "Privacy Centre":
     with st.expander("Local OCR and redaction preview"):
         st.caption("Synthetic or public samples only. Scanned PDF extraction is local to the application host. No AI calls. Review all extracted text against the original; OCR may miss content.")
         privacy_file=st.file_uploader("Sample to prepare",type=["pdf","docx","txt"],key="privacy_preview")
         use_ocr=st.checkbox("Use local OCR for PDF pages with sparse text (maximum 10 pages)")
+        input_signature=(privacy_file.name,hashlib.sha256(privacy_file.getvalue()).hexdigest(),use_ocr) if privacy_file else None
         if st.button("Prepare redacted preview"):
+            st.session_state.pop("saved_privacy",None)
             try:
                 from web_privacy import redact_preview
                 from web_ocr import extract_scan
                 data=privacy_file.getvalue()
                 extracted=extract_scan(data) if use_ocr and privacy_file.name.lower().endswith(".pdf") else read_document(privacy_file.name,data)
                 prepared=redact_preview(extracted)
-                st.warning(prepared["note"])
-                for category,count in prepared["counts"].items():
-                    st.text(category+": "+str(count))
-                if prepared["remaining_categories"]:
-                    st.warning("Patterns remain: "+", ".join(prepared["remaining_categories"]))
-                st.text(prepared["text"])
-                st.download_button("Download redacted text for manual review",prepared["text"],"redacted-preview.txt","text/plain")
+                st.session_state["saved_privacy"]=(input_signature,prepared)
             except Exception:
                 st.warning("Local preparation failed; no partial result is available.")
+        saved=st.session_state.get("saved_privacy")
+        if saved and saved[0]==input_signature:
+            prepared=saved[1]
+            st.warning(prepared["note"])
+            for category,count in prepared["counts"].items():
+                st.text(category+": "+str(count))
+            if prepared["remaining_categories"]:
+                st.warning("Patterns remain: "+", ".join(prepared["remaining_categories"]))
+            st.text(prepared["text"])
+            st.download_button("Download redacted text for manual review",prepared["text"],"redacted-preview.txt","text/plain")
+
 
