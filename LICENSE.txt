@@ -1,0 +1,123 @@
+CONTRACTSHIELD END USER LICENCE AGREEMENT
+
+Last updated: August 2026
+
+Read this before installing. Installing or using ContractShield means you
+accept it.
+
+--------------------------------------------------------------------
+1. WHAT CONTRACTSHIELD IS, AND WHAT IT IS NOT
+
+ContractShield reviews contracts and reports what it finds. It is software.
+It is not a lawyer, it does not practise law, and using it does not create a
+solicitor-client relationship with anyone.
+
+Nothing it produces is legal advice. A licensed lawyer in the relevant
+jurisdiction must review any contract before it is signed, sent or relied on.
+This is not boilerplate: the product exists to make a professional faster, not
+to replace one.
+
+--------------------------------------------------------------------
+2. WHAT THE FINDINGS MEAN
+
+ContractShield produces two kinds of finding and labels every one of them.
+
+FINDINGS MARKED "VERIFIED AGAINST STATUTE" are produced by a deterministic
+rule engine and cite the provision they rely on. They are as accurate as the
+rule and the text it was given. They can be checked against the statute, and
+they should be.
+
+FINDINGS MARKED "AI ANALYSIS" are the judgement of a language model. They can
+be wrong. They can be confidently wrong. Read them before relying on them.
+
+Neither kind is complete. A review that reports nothing does not mean a
+contract is sound; it means nothing was found by the rules that exist and the
+analysis that ran. Coverage is stated in the product for every review, and you
+should read it.
+
+--------------------------------------------------------------------
+3. JURISDICTION
+
+The statutory rules are written for the Canadian provinces named in the
+product, and predominantly for Ontario. Running a document from another
+jurisdiction produces general analysis only, and the product says so when it
+does.
+
+Law changes. A rule that was correct when written may not be correct when you
+read this. Verify anything you rely on.
+
+--------------------------------------------------------------------
+4. WHERE YOUR DOCUMENTS GO
+
+The statutory review runs entirely on this computer. Contract text is not
+transmitted anywhere for it. Scanned documents are read by optical character
+recognition on this computer.
+
+The AI review transmits contract text to the model provider you configure,
+under your own account and your own agreement with that provider. The product
+tells you which provider is active and what that means for your data before
+you use it. If your practice cannot send client material to a third party, do
+not use the AI review.
+
+Your matter history and firm policy library are stored on this computer, and
+are not transmitted anywhere by this software.
+
+--------------------------------------------------------------------
+5. YOUR PROFESSIONAL OBLIGATIONS
+
+If you are a licensee of a law society or a regulated professional body, your
+obligations are unchanged by using this software. Confidentiality, competence,
+supervision and the duty to review your own work remain yours.
+
+Sending client information to a third-party AI provider may require client
+consent or disclosure in your retainer. That is your judgement to make, and
+your responsibility. The product provides a data-flow disclosure to help you
+make it.
+
+--------------------------------------------------------------------
+6. LICENCE
+
+You may install and use ContractShield on computers you control, for your own
+work or your firm's work.
+
+You may not redistribute it, sell it, rent it, or make it available as a
+service to others. You may not reverse engineer it except to the extent that
+restriction is unenforceable where you live.
+
+--------------------------------------------------------------------
+7. NO WARRANTY
+
+ContractShield is provided as is. There is no warranty of any kind, express or
+implied, including any warranty of merchantability, fitness for a particular
+purpose, accuracy or non-infringement.
+
+--------------------------------------------------------------------
+8. LIABILITY
+
+To the fullest extent the law allows, the publisher is not liable for any loss
+arising from use of this software, including lost profits, lost transactions,
+missed deadlines, or any consequential or indirect loss.
+
+Where liability cannot be excluded, it is limited to the amount you paid for
+the software in the twelve months before the claim.
+
+Nothing in this agreement excludes liability for fraud, or for anything else
+that cannot lawfully be excluded.
+
+--------------------------------------------------------------------
+9. GOVERNING LAW
+
+This agreement is governed by the laws of the Province of Ontario and the laws
+of Canada applicable in it. The courts of Ontario have jurisdiction.
+
+--------------------------------------------------------------------
+10. IF YOU DO NOT AGREE
+
+Do not install it. If it is already installed, uninstall it from Windows
+Settings, Apps.
+
+Uninstalling removes the software, the Word add-in, the right-click menu and
+the local certificate. It deliberately leaves your matter history and firm
+policy library in place, because they are your work product and you may be
+required to retain them. Delete that folder yourself if you want those records
+gone.

@@ -12,14 +12,99 @@
 import sqlite3
 import json
 import os
+
+# ── Encryption at rest for analysis payloads ─────────────────
+# analysis_json / deal_context_json are encrypted with Fernet before
+# hitting SQLite. The key lives in the OS credential vault (Windows
+# Credential Manager) when available, falling back to a restricted
+# key file next to the database. Legacy plaintext rows still load.
+try:
+    from cryptography.fernet import Fernet, InvalidToken
+    _CRYPTO_OK = True
+except ImportError:
+    Fernet, InvalidToken = None, Exception
+    _CRYPTO_OK = False
+
+_ENC_PREFIX = "enc1:"
+_cipher = None
+
+def _load_or_create_key(db_dir):
+    key = None
+    try:
+        import keyring
+        key = keyring.get_password("ContractShield", "matter_db_key")
+        if not key:
+            key = Fernet.generate_key().decode()
+            keyring.set_password("ContractShield", "matter_db_key", key)
+        return key.encode()
+    except Exception:
+        pass
+    key_path = os.path.join(db_dir, ".matter_db_key")
+    if os.path.exists(key_path):
+        with open(key_path, "rb") as f:
+            return f.read().strip()
+    key = Fernet.generate_key()
+    with open(key_path, "wb") as f:
+        f.write(key)
+    try:
+        os.chmod(key_path, 0o600)
+    except OSError:
+        pass
+    return key
+
+def _get_cipher(db_dir):
+    global _cipher
+    if not _CRYPTO_OK:
+        return None
+    if _cipher is None:
+        try:
+            _cipher = Fernet(_load_or_create_key(db_dir))
+        except Exception:
+            return None
+    return _cipher
+
+def _encrypt_field(value, db_dir):
+    """Encrypt a JSON string for storage. Returns value unchanged if
+    encryption is unavailable (graceful degradation)."""
+    if value is None:
+        return None
+    c = _get_cipher(db_dir)
+    if c is None:
+        return value
+    return _ENC_PREFIX + c.encrypt(value.encode("utf-8")).decode("ascii")
+
+def _decrypt_field(value, db_dir):
+    """Decrypt a stored field; passes through legacy plaintext rows."""
+    if value is None or not isinstance(value, str) or not value.startswith(_ENC_PREFIX):
+        return value
+    c = _get_cipher(db_dir)
+    if c is None:
+        raise RuntimeError(
+            "Matter record is encrypted but the 'cryptography' package or "
+            "encryption key is unavailable on this machine.")
+    try:
+        return c.decrypt(value[len(_ENC_PREFIX):].encode("ascii")).decode("utf-8")
+    except InvalidToken:
+        raise RuntimeError(
+            "Cannot decrypt matter record — encryption key mismatch. "
+            "If the database was copied from another machine, copy its "
+            ".matter_db_key file (or vault entry) as well.")
+import os
 import re
 import threading
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
-DB_PATH = os.environ.get("MATTER_DB_PATH",
-    str(Path.home() / ".contractcheck_matters.db"))
+_LEGACY_DB = Path.home() / ".contractcheck_matters.db"
+_NEW_DB    = Path.home() / ".contractshield_matters.db"
+# One-time migration: carry existing matter history to the new name
+if _LEGACY_DB.exists() and not _NEW_DB.exists():
+    try:
+        _LEGACY_DB.rename(_NEW_DB)
+    except OSError:
+        _NEW_DB = _LEGACY_DB  # fall back to the old file rather than lose history
+DB_PATH = os.environ.get("MATTER_DB_PATH", str(_NEW_DB))
 
 _db_initialised = False
 _db_lock        = threading.Lock()
@@ -139,10 +224,10 @@ def save_matter(name, matter_id, contract_type, province, client_role,
             verdict       or "",
             cost_usd      or 0.0,
             model         or "",
-            json.dumps(analysis_json_obj),
+            _encrypt_field(json.dumps(analysis_json_obj), os.path.dirname(DB_PATH) or "."),
             char_count    or 0,
             doc_count,
-            json.dumps(deal_context_json_obj) if deal_context_json_obj else None,
+            _encrypt_field(json.dumps(deal_context_json_obj), os.path.dirname(DB_PATH) or ".") if deal_context_json_obj else None,
             reviewer_name or "",
             datetime.now().isoformat(),
         ))
@@ -174,7 +259,8 @@ def load_matter(row_id):
     for field in ("analysis_json", "deal_context_json"):
         if d.get(field):
             try:
-                d[field] = json.loads(d[field])
+                d[field] = json.loads(
+                    _decrypt_field(d[field], os.path.dirname(DB_PATH) or "."))
             except Exception:
                 pass
     return d

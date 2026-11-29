@@ -1,11 +1,43 @@
+# ── Core application ──────────────────────────────────────────
 streamlit>=1.28.0
 anthropic>=0.40.0
 pdfplumber>=0.10.0
 python-docx>=1.0.0
 reportlab>=4.0.0
-pytesseract>=0.3.10
-pdf2image>=1.16.0
 lxml>=4.9.0
-opencv-python>=4.5.0
 numpy>=1.21.0
 python-dotenv>=1.0.0
+boto3>=1.34.0
+
+# ── Credential vault and encryption at rest ───────────────────
+# Without these the app runs but cannot save AWS keys or encrypt
+# the matter and policy databases. Install them.
+keyring>=24.0
+cryptography>=42.0
+
+# ── Local OCR (see ocr_engine.py) ─────────────────────────────
+# PaddleOCR is the primary reader for scanned documents. It reads
+# on this machine, so a scanned lease is never sent anywhere to be
+# read. Without it the ladder falls back to Tesseract, and if that
+# also fails the user is asked before anything leaves the machine.
+paddleocr>=2.7.0
+paddlepaddle>=2.6.0
+pytesseract>=0.3.10
+pdf2image>=1.16.0
+opencv-python>=4.5.0
+
+# ── PDF to Word conversion (Windows only) ─────────────────────
+# Drives the installed Word to convert a text-layer PDF. Optional:
+# without it the right-click "Convert and review in Word" verb falls
+# back to reviewing the PDF directly, which loses nothing.
+pywin32>=306; sys_platform == "win32"
+
+# ── Background service tray icon (Windows) ────────────────────
+# Optional: without it the service still runs, it simply has no
+# icon near the clock.
+pystray>=0.19; sys_platform == "win32"
+pillow>=10.0
+
+# ── Test gates (see tests/) ───────────────────────────────────
+pyflakes>=3.0
+pytest>=7.0

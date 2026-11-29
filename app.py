@@ -32,6 +32,7 @@ from pipeda_compliance import (
     detect_personal_information, pi_risk_summary,
     generate_retainer_disclosure, purge_expired_matters,
     purge_all_matters, matters_older_than,
+    redact_personal_information,
 )
 from deal_context import (DealContext, format_deal_context_for_prompt,
                           get_variable_values, compute_clause_risk_score,
@@ -42,8 +43,31 @@ try:
     import pytesseract
     from pdf2image import convert_from_bytes
     HAS_OCR = True
+    try:
+        # The library can be present while the tesseract binary is not
+        # (typical in frozen/installer builds) — verify the binary.
+        pytesseract.get_tesseract_version()
+    except Exception:
+        HAS_OCR = False
 except ImportError:
     HAS_OCR = False
+
+
+def _rasterize_pdf(data: bytes, dpi: int):
+    """Convert PDF bytes to page images, or None (with a user-facing
+    message) when Poppler isn't available on this machine. Text-based
+    PDFs and DOCX never need this path."""
+    try:
+        from pdf2image import convert_from_bytes as _cfb
+        return _cfb(data, dpi=dpi)
+    except Exception:
+        st.error(
+            "This PDF appears to be scanned, and scanned-PDF processing "
+            "requires the Poppler utilities, which are not installed on "
+            "this machine. Options: re-export the contract as a text PDF "
+            "or DOCX, or install Poppler + Tesseract for local OCR. "
+            "Text-based documents are unaffected.")
+        return None
 
 # Image preprocessing for messy scans
 try:
@@ -54,7 +78,7 @@ except ImportError:
     HAS_CV2 = False
 
 # ═══════════════════════════════════════════════════════════════════
-# ContractCheck Pro v12.6
+# ContractShield v12.6
 # ═══════════════════════════════════════════════════════════════════
 # NEW in v12.0:
 #   1. Long-contract chunking pipeline — no more silent truncation.
@@ -65,7 +89,7 @@ except ImportError:
 #   3. True OOXML track changes — redline DOCX uses w:ins / w:del XML
 #      elements. Word shows real Track Changes that can be
 #      accepted or rejected natively.
-#   4. Vetted precedent clause library — 40+ pre-approved Canadian
+#   4. Vetted precedent clause library — 35 pre-approved Canadian
 #      replacement clauses. AI adapts from precedent rather than
 #      drafting from scratch.
 #   5. Multi-document support — upload main agreement + up to 4
@@ -87,9 +111,9 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path as _Path
 
 def _setup_audit_log():
-    log_dir = _Path.home() / ".contractcheck"
+    log_dir = _Path.home() / ".contractshield"
     log_dir.mkdir(parents=True, exist_ok=True)
-    logger = logging.getLogger("contractcheck_audit")
+    logger = logging.getLogger("contractshield_audit")
     if not logger.handlers:
         handler = RotatingFileHandler(
             log_dir / "audit.log",
@@ -107,7 +131,7 @@ def _setup_audit_log():
 
 _audit = _setup_audit_log()
 
-st.set_page_config(page_title="ContractCheck Pro", layout="wide", page_icon="⚖️")
+st.set_page_config(page_title="ContractShield", layout="wide", page_icon="⚖️")
 
 # ── CSS ──
 st.markdown("""
@@ -156,7 +180,7 @@ st.markdown("""
 st.markdown("""
 <div class='pro-header'>
   <h1 style='color:white;margin:0;font-size:22px;font-family:Georgia,serif;letter-spacing:0.3px;'>
-    ContractCheck Pro
+    ContractShield
     <span style="font-size:11px;background:#c9a84c;color:#0d1b2a;
                  padding:2px 10px;border-radius:10px;vertical-align:middle;
                  margin-left:10px;font-family:Arial;font-weight:600;">v12.6</span>
@@ -178,39 +202,172 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 
+# ══════════════════════════════════════════════════════════════
+# HOW TO GET A CONTRACT IN
+#
+# Most contracts arrive as PDFs. The market leader is a Word add-in
+# that works only on .docx, so a PDF in a lawyer's inbox is outside
+# what it can touch at all. Here the PDF is the ordinary path, and
+# the three ways in are stated at the top rather than left to be
+# discovered.
+# ══════════════════════════════════════════════════════════════
 st.markdown("""
-<div style='background:#f7f8f7;border:1px solid #d0d0d0;padding:9px 14px;border-radius:4px;
-            margin-bottom:14px;font-size:11px;color:#555;font-family:Arial;'>
-  <b>Security &amp; Compliance:</b>
-  <b>What is stored:</b> Uploaded files are processed by Streamlit into a temporary directory
-  and discarded when the session ends. Contract text is sent to Anthropic&rsquo;s API for
-  analysis and is not retained by Anthropic per their
-  <a href="https://www.anthropic.com/policies/terms" target="_blank">commercial API terms</a>
-  (Anthropic does not train on commercial API data). Matter history (risk levels, issue titles,
-  clause recommendations, reviewer name) is saved to a local SQLite database;
-  verbatim contract text is stripped before saving so the database contains analysis metadata
-  only &mdash; not raw contract text.
-  &bull; <b>PIPEDA:</b> Personal information patterns are scanned before each analysis.
-  A retainer disclosure template is available in Privacy &amp; PIPEDA Settings (sidebar).
-  &bull; <b>Cross-border transfer:</b> API calls are processed on Anthropic&rsquo;s US
-  infrastructure. Ensure client retainer covers this per PIPEDA Principle 3 (consent).
-  Suitable for on-premise or private cloud deployment.
+<div style='background:#f6f7f9;border-left:3px solid #2a4b8d;padding:12px 16px;
+            border-radius:3px;margin-bottom:14px;font-size:13px;color:#16191d;'>
+  <div style='font-size:11px;letter-spacing:.1em;text-transform:uppercase;
+              color:#5b6270;margin-bottom:6px;'>Three ways to review a contract</div>
+  <b>1. Right-click any PDF or Word file</b> in File Explorer and choose
+  <b>Review with ContractShield</b>. Nothing to open first, and it works on
+  scanned PDFs. For a PDF containing real text there is also
+  <b>Convert and review in Word</b>, which converts it and opens it there.<br>
+  <b>2. Upload it below</b> &mdash; PDF, DOCX or TXT, including scans.<br>
+  <b>3. Open it in Word</b> and press <b>Review contract</b> on the Home tab
+  for findings beside the text, with replacement clauses you can insert as
+  tracked changes.
+  <div style='margin-top:7px;color:#5b6270;font-size:12px;'>
+    Scanned documents are read on this machine. Nothing is sent anywhere to
+    be read. A scan is never converted to Word: the result would hold a
+    picture and no text, and would read as a clean contract.
+  </div>
 </div>
 """, unsafe_allow_html=True)
 
-# ── API KEY ──
+# Security & compliance banner is rendered after provider selection
+# (below) so its data-flow wording matches the active backend.
+
+# ── AI PROVIDER & CREDENTIALS ──
+try:
+    import keyring as _keyring
+    try:  # verify a usable backend exists (no-op probe)
+        _keyring.get_password("ContractShield", "_probe_")
+        KEYRING_OK = True
+    except Exception:
+        KEYRING_OK = False
+except ImportError:
+    _keyring = None
+    KEYRING_OK = False
+
+if not KEYRING_OK:
+    st.sidebar.warning(
+        "Credential saving unavailable — the 'keyring' library is not "
+        "installed, so keys must be re-entered each session. To enable "
+        "secure saving: open a command window in this folder, run "
+        "`pip install keyring cryptography`, then restart the app.")
+
+_KR_SERVICE = "ContractShield"
+
+def _kr_get(name):
+    if not KEYRING_OK: return ""
+    try: return _keyring.get_password(_KR_SERVICE, name) or ""
+    except Exception: return ""
+
+def _kr_set(name, value):
+    try: _keyring.set_password(_KR_SERVICE, name, value); return True
+    except Exception: return False
+
+def _kr_del(name):
+    try: _keyring.delete_password(_KR_SERVICE, name)
+    except Exception: pass
+
+from ai_provider import (
+    PROVIDER_DIRECT, PROVIDER_BEDROCK, MODEL_CATALOGUE,
+    build_client, resolve_model_id, cost_rates,
+    provider_disclosure, credentials_ready, AWS_REGION_CANADA)
+
+ai_provider_choice = st.sidebar.selectbox(
+    "AI Processing Location",
+    [PROVIDER_BEDROCK, PROVIDER_DIRECT], index=0,
+    help=("Bedrock: runs under the firm's own AWS account — zero retention, "
+          "no training on client data, zero operator access, CloudTrail "
+          "audit. Inference uses AWS US infrastructure (cross-border — "
+          "disclose in retainer). Recommended for law firms. "
+          "Direct API: Anthropic's US infrastructure — cross-border "
+          "transfer also applies."))
+
 api_key = ""
-_KEY_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "api_key.txt")
-if os.path.exists(_KEY_FILE):
-    try:
-        with open(_KEY_FILE, encoding="utf-8-sig") as f:
-            api_key = f.read().strip()
-    except OSError:
-        pass  # Silently skip unreadable key file
-if not api_key: api_key = os.environ.get("ANTHROPIC_API_KEY", "")
-if not api_key: api_key = st.sidebar.text_input("API Key", type="password")
-if not api_key: st.info("Enter your Anthropic API key to begin."); st.stop()
-ai = anthropic.Anthropic(api_key=api_key)
+aws_access_key_id = ""
+aws_secret_access_key = ""
+
+if ai_provider_choice == PROVIDER_DIRECT:
+    api_key = _kr_get("anthropic_api_key")
+    if not api_key:
+        _KEY_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "api_key.txt")
+        if os.path.exists(_KEY_FILE):
+            try:
+                with open(_KEY_FILE, encoding="utf-8-sig") as f:
+                    api_key = f.read().strip()
+                if api_key and KEYRING_OK:
+                    st.sidebar.warning(
+                        "api_key.txt found (plaintext). Click below to move it "
+                        "into the OS credential vault and delete the file.")
+                    if st.sidebar.button("Secure my API key", key="migrate_key"):
+                        if _kr_set("anthropic_api_key", api_key):
+                            try: os.remove(_KEY_FILE)
+                            except OSError: pass
+                            st.sidebar.success("Key moved to credential vault; file deleted.")
+            except OSError:
+                pass  # Silently skip unreadable key file
+    if not api_key: api_key = os.environ.get("ANTHROPIC_API_KEY", "")
+    if not api_key:
+        api_key = st.sidebar.text_input("Anthropic API Key", type="password")
+        if api_key and KEYRING_OK and st.sidebar.checkbox(
+                "Remember securely on this machine", key="kr_save_direct"):
+            _kr_set("anthropic_api_key", api_key)
+else:
+    # Bedrock: OS credential vault first, then the AWS credential chain
+    # (env vars, ~/.aws/credentials, SSO, IAM role). Manual entry last.
+    aws_access_key_id     = _kr_get("aws_access_key_id")
+    aws_secret_access_key = _kr_get("aws_secret_access_key")
+    if aws_access_key_id and aws_secret_access_key:
+        st.sidebar.caption("AWS keys loaded from OS credential vault.")
+        if st.sidebar.button("Forget saved AWS keys", key="kr_forget_aws"):
+            _kr_del("aws_access_key_id"); _kr_del("aws_secret_access_key")
+            st.rerun()
+    elif not credentials_ready(PROVIDER_BEDROCK, "", "", ""):
+        with st.sidebar.expander("AWS Credentials (Bedrock)", expanded=True):
+            st.caption("No saved or system AWS credentials detected. Enter keys "
+                       "with `bedrock:InvokeModel*` permission, or configure "
+                       "`aws configure` / SSO on this machine.")
+            aws_access_key_id     = st.text_input("AWS Access Key ID", type="password")
+            aws_secret_access_key = st.text_input("AWS Secret Access Key", type="password")
+            if aws_access_key_id and aws_secret_access_key and KEYRING_OK and st.checkbox(
+                    "Remember securely on this machine "
+                    "(Windows Credential Manager)", key="kr_save_aws"):
+                if _kr_set("aws_access_key_id", aws_access_key_id) and \
+                   _kr_set("aws_secret_access_key", aws_secret_access_key):
+                    st.caption("Saved — next launch will load them automatically.")
+
+if not credentials_ready(ai_provider_choice, api_key,
+                         aws_access_key_id, aws_secret_access_key):
+    st.info("Configure credentials in the sidebar to begin — an Anthropic API key "
+            "(Direct) or AWS credentials (Bedrock).")
+    st.stop()
+
+ai = build_client(ai_provider_choice,
+                  anthropic_api_key=api_key,
+                  aws_access_key_id=aws_access_key_id,
+                  aws_secret_access_key=aws_secret_access_key,
+                  aws_region=AWS_REGION_CANADA)
+
+st.sidebar.caption(("Firm's AWS account · zero retention · no training · "
+                    "US inference (disclose in retainer)"
+                    if ai_provider_choice == PROVIDER_BEDROCK
+                    else "⚠️ Cross-border: Anthropic US infrastructure"))
+
+st.markdown(f"""
+<div style='background:#f7f8f7;border:1px solid #d0d0d0;padding:9px 14px;border-radius:4px;
+            margin-bottom:14px;font-size:11px;color:#555;font-family:Arial;'>
+  <b>Security &amp; Compliance:</b>
+  <b>What is stored:</b> Uploaded files are processed into a temporary directory
+  and discarded when the session ends. Matter history (risk levels, issue titles,
+  clause recommendations, reviewer name) is saved to a local SQLite database;
+  verbatim contract text is stripped before saving so the database contains analysis
+  metadata only &mdash; not raw contract text.
+  &bull; <b>AI processing:</b> {html_escape(provider_disclosure(ai_provider_choice))}
+  &bull; <b>PIPEDA:</b> Personal information patterns are scanned before each analysis.
+  A retainer disclosure template is available in Privacy &amp; PIPEDA Settings (sidebar).
+</div>
+""", unsafe_allow_html=True)
 
 # ── SIDEBAR SETTINGS ──
 st.sidebar.header("Settings")
@@ -220,10 +377,8 @@ output_mode = st.sidebar.selectbox("Output Format", [
     "Opposing Counsel Redline"], index=0)
 analysis_depth = st.sidebar.selectbox("Depth", [
     "Standard Review", "Quick Scan", "Deep Dive + Redraft"], index=0)
-MODEL = st.sidebar.selectbox("Model", [
-    "claude-sonnet-4-5 (Recommended)",
-    "claude-opus-4-5 (Complex matters)"], index=0)
-model_id = MODEL.split(" ")[0]
+MODEL = st.sidebar.selectbox("Model", list(MODEL_CATALOGUE.keys()), index=0)
+model_id = resolve_model_id(MODEL, ai_provider_choice)
 use_caching = st.sidebar.checkbox("Prompt Caching", value=True)
 
 st.sidebar.divider()
@@ -235,8 +390,7 @@ analysis_language = st.sidebar.selectbox("Analysis Language",
     ["English", "French / Français"], index=0,
     help="French mode: Analyse French-language contracts. Output memo in French. Quebec civil law benchmarks applied automatically.")
 
-_INPUT_RATE  = 3.0  if "sonnet" in model_id else 15.0
-_OUTPUT_RATE = 15.0 if "sonnet" in model_id else 75.0
+_INPUT_RATE, _OUTPUT_RATE = cost_rates(MODEL, ai_provider_choice)
 depth_tokens = {"Quick Scan": 8000, "Standard Review": 16000, "Deep Dive + Redraft": 20000}[analysis_depth]
 est = (3000 * 0.3 + 6000 * _INPUT_RATE) / 1_000_000 + depth_tokens * _OUTPUT_RATE / 1_000_000
 st.sidebar.caption(f"Est. cost per analysis: ~${est:.3f}")
@@ -291,261 +445,37 @@ for _stale_key in ['_dl_pdf', '_dl_docx', '_dl_amend', '_dl_redline',
 # ══════════════════════════════════════════════════════════════
 # MANDATORY 15-CLAUSE CHECKLIST
 # ══════════════════════════════════════════════════════════════
-MANDATORY_CLAUSES = [
-    "indemnity", "limitation_of_liability", "termination", "ip_ownership",
-    "assignment", "confidentiality", "payment_terms", "interest_and_late_fees",
-    "auto_renewal", "governing_law", "dispute_resolution", "force_majeure",
-    "notice", "warranties_and_representations", "data_protection",
-]
-MANDATORY_CLAUSE_LABELS = {
-    "indemnity":                    "Indemnity",
-    "limitation_of_liability":      "Limitation of Liability",
-    "termination":                  "Termination",
-    "ip_ownership":                 "IP Ownership",
-    "assignment":                   "Assignment",
-    "confidentiality":              "Confidentiality",
-    "payment_terms":                "Payment Terms",
-    "interest_and_late_fees":       "Interest / Late Fees",
-    "auto_renewal":                 "Auto-Renewal",
-    "governing_law":                "Governing Law",
-    "dispute_resolution":           "Dispute Resolution",
-    "force_majeure":                "Force Majeure",
-    "notice":                       "Notice Provisions",
-    "warranties_and_representations":"Warranties & Representations",
-    "data_protection":              "Data Protection / Privacy",
-}
+# ── Rules engine (extracted to rules_engine.py for testability) ──
+from rules_engine import (
+    MANDATORY_CLAUSES, MANDATORY_CLAUSE_LABELS, CLAUSE_KEYWORDS,
+    _BOUNDARY_KEYWORDS, _is_numeric, STATUTORY_REDLINES, PROVINCE_RULES,
+    detect_clauses_present, check_statutory_redlines, get_profile,
+    CONTRACT_TYPE_PROFILES)
 
 # ══════════════════════════════════════════════════════════════
-# PROVINCE RULES
+# CONTRACT INTELLIGENCE CORE
+# Every surface below (X-Ray, redline, drafting, negotiation,
+# French, Word) reads Finding objects from one core rather than
+# recomputing category logic locally. That duplication is what
+# broke on the first residential lease.
 # ══════════════════════════════════════════════════════════════
-PROVINCE_RULES = {
-    "Ontario": "ONTARIO: Bill 27 non-compete ban for employees (except C-suite sale of business). ESA 2000: statutory minimums for notice/severance/overtime cannot be contracted out. Common law reasonable notice per Bardal factors (~1 month per year of service). Construction Act: 10% statutory holdback, 60-day lien period, prompt payment (28-day owner payment, 7-day sub payment). Arthur Wishart Act: franchise disclosure 14-day cooling-off. Consumer Protection Act 2002: unconscionable terms void. Limitation Act 2002: 2-year discovery, 15-year ultimate. Mandatory mediation in Ottawa/Toronto/Windsor.",
-    "British Columbia": "BRITISH COLUMBIA: No statutory non-compete ban (courts apply strict reasonableness). PIPA (stricter than PIPEDA for private sector). Franchises Act 2017: disclosure requirements. Builders Lien Act. BPCPA consumer protection. Limitation Act: 2-year basic limitation.",
-    "Alberta": "ALBERTA: Employment Standards Code (different notice structure, no statutory severance). No non-compete ban (common law reasonableness). PIPA Alberta. Franchises Act. Builders' Lien Act. Limitations Act: 2-year discoverable, 10-year ultimate.",
-    "Quebec": "QUEBEC (CIVIL LAW JURISDICTION): Civil Code of Quebec governs. CCQ 1375: good faith mandatory in all contracts. CCQ 1437: abusive clauses in adhesion contracts are null. CCQ 2089: non-compete clauses strictly scrutinised (must be limited in time, territory, and activity). Labour Standards Act (not ESA). Charter of the French Language (Bill 96): consumer contracts must be in French. CCQ 1474: cannot exclude liability for bodily injury or gross fault. CCQ 1623: courts may reduce excessive penalty clauses. Law 25 (privacy). Prescription: 3 years.",
-    "Manitoba": "MANITOBA: Employment Standards Code. Consumer Protection Act. Builders' Liens Act. Limitation of Actions Act: 2-year general limitation.",
-    "Saskatchewan": "SASKATCHEWAN: Saskatchewan Employment Act. Consumer Protection and Business Practices Act. Builders' Lien Act. Franchise Disclosure Act. Limitations Act: 2-year general.",
-    "Nova Scotia": "NOVA SCOTIA: Labour Standards Code. Consumer Protection Act. Builders' Lien Act. Limitation of Actions Act: 2-year general.",
-    "New Brunswick": "NEW BRUNSWICK: Employment Standards Act. Consumer Product Warranty and Liability Act. Mechanics' Lien Act. Limitation of Actions Act.",
-    "Federal": "FEDERAL (federally regulated industries — banking, telecommunications, interprovincial transport, airlines): Canada Labour Code (not provincial ESA). PIPEDA for privacy. Bank Act. Canada Business Corporations Act. Competition Act 2024 amendments.",
-    "Other / Multi-Province": "Apply general Canadian common law. Flag jurisdiction as a risk factor if the contract does not specify governing law. Note potential conflict-of-laws issues for multi-province transactions.",
-}
+import contract_profiles
+import core_schema
+import file_intake
+import xray as xray_mod
+import negotiation as negotiation_mod
+import drafting as drafting_mod
+import bilingual as bilingual_mod
+import ocr_engine
+import policy_store
+import surfaces
+import local_tls
+from core_service import CoreService, serve_all, DEFAULT_PORT, PANE_PORT
 
-# ══════════════════════════════════════════════════════════════
-# CLAUSE DETECTION ENGINE
-# ══════════════════════════════════════════════════════════════
-CLAUSE_KEYWORDS = {
-    "indemnity": [
-        "indemnif", "hold harmless", "defend and indemnify", "save harmless",
-        "indemnity obligations", "defend, indemnify",
-    ],
-    "limitation_of_liability": [
-        "limitation of liability", "aggregate liability", "cap on liability",
-        "consequential damages", "liability shall not exceed", "in no event shall",
-        "liability is limited", "maximum liability", "total liability",
-        "liability of either party", "shall not be liable for any",
-        # "fees paid hereunder" style caps — liability-specific phrasing
-        "fees paid hereunder", "fees paid under this", "amounts paid hereunder",
-        # Note: "greater of" removed — too many false positives in other contexts
-    ],
-    "termination": [
-        "terminat", "cancel", "expir", "wind down", "right to terminate",
-        "termination for cause", "termination for convenience", "notice of termination",
-        "effective date of termination", "survive termination",
-    ],
-    "ip_ownership": [
-        "intellectual property", "copyright", "patent", "trademark", "work product",
-        "moral rights", "pre-existing", "background ip", "foreground ip",
-        "license grant", "work for hire", "work-for-hire", "assigns all right",
-        "hereby assigns", "waive all moral", "moral rights waiver",
-        "creator retains", "ownership of deliverable",
-    ],
-    "assignment": [
-        "assign", "transfer", "novation", "successors and assigns",
-        "may not assign", "without prior written consent", "change of control",
-    ],
-    "confidentiality": [
-        "confidential", "non-disclosure", "nda", "proprietary information",
-        "trade secret", "confidential information", "duty of confidentiality",
-        "disclose to third", "obligation of confidence",
-    ],
-    "payment_terms": [
-        "payment", "compensation", "fee", "invoice", "price", "rate", "billing",
-        "remuneration", "net 30", "net 60", "net 45", "net-30", "net-60",
-        "due and payable", "payment schedule", "payment due",
-    ],
-    "interest_and_late_fees": [
-        "interest", "late fee", "late payment", "overdue", "penalty", "per month",
-        "per annum", "per year", "compounded", "interest rate", "% per month",
-        "% monthly", "1.5%", "18% per annum",
-    ],
-    "auto_renewal": [
-        "auto-renew", "automatic renewal", "automatically renew", "evergreen",
-        "successive term", "automatically extend", "unless notice",
-        "shall renew", "deemed renewed", "tacit renewal",
-    ],
-    "governing_law": [
-        "governing law", "governed by", "jurisdiction", "applicable law", "laws of",
-        "laws of the province", "ontario law", "courts of ontario",
-        "exclusive jurisdiction", "submit to jurisdiction",
-    ],
-    "dispute_resolution": [
-        "dispute resolution", "arbitration", "mediation", "litigation",
-        "binding arbitration", "dispute shall be", "settle any dispute",
-        "submit to arbitration", "adr institute", "mandatory mediation",
-    ],
-    "force_majeure": [
-        "force majeure", "act of god", "unforeseeable", "pandemic",
-        "beyond the control", "beyond reasonable control", "unforeseeable circumstances",
-        "natural disaster", "government action", "civil unrest",
-    ],
-    "notice": [
-        "notice", "written notice", "notice shall be", "deemed received",
-        "notice period", "delivery of notice", "notice by email",
-        "notice to the other party",
-    ],
-    "warranties_and_representations": [
-        "represent", "warrant", "guarantee", "covenant", "as is",
-        "disclaimer of warranties", "no warranties", "as-is basis",
-        "representations and warranties", "makes no representation",
-    ],
-    "data_protection": [
-        "privacy", "personal information", "pipeda", "data protection",
-        "data breach", "personal data", "consent to collect",
-        "law 25", "pipa", "phipa", "privacy policy", "data processor",
-        "data controller", "privacy commissioner",
-    ],
-}
-
-# ── Statutory red-line patterns ──────────────────────────────
-# These are non-waivable rules under Canadian law.
-# Detected in Python BEFORE the AI call — injected as verified facts
-# the AI cannot contradict.  Keyed by statute reference.
-def _is_numeric(s: str) -> bool:
-    """Return True if s can be converted to float. Guards against empty/None matches."""
-    try:
-        float(s); return True
-    except (TypeError, ValueError):
-        return False
-
-
-STATUTORY_REDLINES = {
-    "Criminal Code s.347 / Bill C-46 (interest cap)": {
-        "patterns": [
-            r'(\d+(?:\.\d+)?)\s*%\s*per\s*month',
-            r'(\d+(?:\.\d+)?)\s*%\s*(?:per annum|per year|annually|p\.a\.)',
-        ],
-        # Bill C-46 (Royal Assent 2024) amended s.347.1 to cap commercial lending
-        # at 35% APR effective January 1, 2025.  The original s.347 criminal
-        # threshold of 60% APR remains, but commercial contracts should now be
-        # reviewed against the 35% ceiling.  Flag at >35% APR.
-        # Check: is the rate above 35% APR?
-        # p = pattern string, m = matched number string.
-        # "month" in p identifies monthly-rate patterns reliably because
-        # the pattern text contains the word "month". Rewritten more explicitly:
-        "check": lambda matches: any(
-            (float(m) * 12 > 35) if "month" in p else (float(m) > 35)
-            for p, m in matches
-            if m and _is_numeric(m)
-        ),
-        "flag": (
-            "Interest rate may exceed the 35% APR commercial lending cap under "
-            "Criminal Code s.347.1 (as amended by Bill C-46, effective Jan 1 2025). "
-            "Rates above 35% APR are potentially criminal for commercial lending. "
-            "The original 60% APR threshold under s.347 also remains in force for "
-            "other credit arrangements. Verify applicable threshold and urgently "
-            "review this clause."
-        ),
-        "severity": "CRITICAL",
-    },
-    "Ontario ESA s.5 (non-waivable minimums)": {
-        "patterns": [r'employment\s+standards|esa\s+minimum|minimum\s+notice'],
-        "check": lambda matches: len(matches) == 0,  # absence is the issue
-        "flag": "Employment contract does not reference ESA minimums — ensure statutory floors are preserved.",
-        "severity": "HIGH",
-        "contract_types": ["Employment Contract"],
-    },
-    "Ontario Bill 27 (non-compete ban)": {
-        "patterns": [r'non.compete|noncompete|not\s+compete|competing\s+business'],
-        "check": lambda matches: len(matches) > 0,
-        "flag": "Non-compete clause detected in employment context. Void under Working for Workers Act, 2021 (Ontario) for employees (s.67.2 ESA). Review immediately.",
-        "severity": "CRITICAL",
-        "contract_types": ["Employment Contract"],
-    },
-    "Construction Act prompt payment (Ontario)": {
-        # Use separate patterns (no alternation with groups) to avoid tuple matches
-        "patterns": [r'net\s+(\d+)', r'payment\s+within\s+(\d+)\s+days?'],
-        "check": lambda matches: any(
-            _is_numeric(m) and int(float(m)) > 28
-            for _p, m in matches if m
-        ),
-        "flag": "Payment terms may exceed Construction Act (Ontario) 28-day prompt payment requirement for proper invoices.",
-        "severity": "HIGH",
-        "contract_types": ["Construction Contract"],
-    },
-}
-
-
-# Short keywords that risk false positives when used as substrings.
-# These are checked with word boundaries instead of simple 'in' test.
-_BOUNDARY_KEYWORDS = frozenset({"fee", "rate", "price", "pay", "assign"})
-
-def detect_clauses_present(text: str) -> dict:
-    """Detect which of the 15 mandatory clauses are present in the contract.
-
-    Uses an expanded keyword list covering common drafting variations.
-    Short keywords (fee, rate, price) are matched at word boundaries to
-    prevent false positives from substrings like "feesimple" or "pirate".
-    Returns a dict of {clause_key: True} for each clause detected.
-    """
-    text_lower = text.lower()
-    found = {}
-    for clause_key, keywords in CLAUSE_KEYWORDS.items():
-        for kw in keywords:
-            if kw in _BOUNDARY_KEYWORDS:
-                # Word-boundary match for short ambiguous keywords
-                if re.search(r'\b' + re.escape(kw) + r'\b', text_lower):
-                    found[clause_key] = True
-                    break
-            elif kw in text_lower:
-                found[clause_key] = True
-                break
-    return found
-
-
-def check_statutory_redlines(text: str, contract_type: str = "") -> list:
-    """Run Python-layer statutory red-line checks against the contract text.
-
-    These check for non-waivable Canadian law violations that the AI should
-    always flag but might miss. Results are injected into the user prompt as
-    verified ground truth the AI cannot contradict.
-
-    Returns a list of dicts: [{statute, flag, severity}, ...]
-    """
-    flags = []
-    text_lower = text.lower()
-    for statute, rule in STATUTORY_REDLINES.items():
-        # Skip contract-type-specific rules if they don't apply
-        if "contract_types" in rule and contract_type not in rule["contract_types"]:
-            continue
-        # Find all pattern matches
-        all_matches = []
-        for pattern in rule["patterns"]:
-            matches = re.findall(pattern, text_lower)
-            all_matches.extend([(pattern, m) for m in matches])
-        # Run the check function
-        try:
-            triggered = rule["check"](all_matches)
-        except Exception as _check_err:
-            _audit.warning(f"Statutory check '{name}' failed: {_check_err}")
-            triggered = False
-        if triggered:
-            flags.append({
-                "statute":  statute,
-                "flag":     rule["flag"],
-                "severity": rule["severity"],
-            })
-    return flags
+# Labels for the ACTIVE contract-type profile; the analysis flow updates
+# this so every renderer (heatmap, DOCX, PDF, checklist) follows the
+# contract type instead of assuming the commercial set.
+ACTIVE_LABELS = dict(MANDATORY_CLAUSE_LABELS)
 
 # ══════════════════════════════════════════════════════════════
 # CITATION VALIDATION ENGINE
@@ -604,9 +534,13 @@ with st.sidebar.expander("Privacy & PIPEDA Settings", expanded=False):
         key     = "sidebar_retainer_download",
         help    = "Add this clause to your standard client retainer agreement.")
     st.caption(
-        "This clause addresses: consent, purpose limitation, cross-border transfer "
-        "to Anthropic's US infrastructure, Anthropic's no-training commitment, and "
-        "the lawyer's professional review obligation.")
+        "This clause addresses: consent, purpose limitation, the no-training "
+        "commitment, and the lawyer's professional review obligation. "
+        + ("Processing on AWS US infrastructure under the firm's own AWS "
+           "account — cross-border disclosure required (PIPEDA Principle 3)."
+           if ai_provider_choice == PROVIDER_BEDROCK
+           else "Cross-border transfer to Anthropic's US infrastructure — "
+                "disclosure required (PIPEDA Principle 3)."))
 
 def validate_citations(analysis_json, clause_index):
     issues = []
@@ -723,6 +657,17 @@ def validate_upload(f) -> bool:
                  "For very large contracts, split into main agreement + schedules.")
         return False
 
+    # Content sniff — the first bytes must match the claimed type, so a
+    # renamed executable or malformed file is rejected before parsing.
+    try:
+        head = f.read(8); f.seek(0)
+    except Exception:
+        head = b""
+    if ext == "pdf" and not head.startswith(b"%PDF"):
+        st.error("This file has a .pdf name but is not a valid PDF."); return False
+    if ext == "docx" and not head.startswith(b"PK"):
+        st.error("This file has a .docx name but is not a valid Word document."); return False
+
     return True
 
 
@@ -797,12 +742,11 @@ def _claude_vision_ocr(images, ai_client, model_id: str, max_chars: int) -> str:
 def extract_text_from_file(f, max_chars=500_000):
     """Extract raw text from a single uploaded file object.
 
-    Three-tier OCR fallback for scanned PDFs:
-      Tier 1 — pdfplumber   : instant, works on all text-based PDFs
-      Tier 2 — Tesseract    : local OCR for scanned pages (requires pytesseract)
-      Tier 3 — Claude Vision: last resort when Tesseract unavailable or yields
-                               < 200 usable characters. No extra API key needed —
-                               uses the same Anthropic client already configured.
+    Reading ladder for scanned PDFs (see ocr_engine.py):
+      1. pdfplumber text layer : instant, free, exact
+      2. PaddleOCR             : local, free, high accuracy
+      3. Tesseract             : local fallback
+      4. Claude Vision         : network — OPT-IN per document only
     """
     ext = f.name.rsplit('.', 1)[-1].lower() if '.' in f.name else ''
     text = ""; method = "text"
@@ -823,100 +767,51 @@ def extract_text_from_file(f, max_chars=500_000):
         clean = re.sub(r'\[PAGE \d+\]|\s+', '', text)
         is_scanned = len(clean) < 100
 
-        if is_scanned and HAS_OCR:
-            # ── Tier 2: Tesseract OCR ─────────────────────────────
-            preprocess_label = " with image preprocessing" if HAS_CV2 else ""
-            st.info(f"Scanned PDF detected. Running Tesseract OCR{preprocess_label} (Tier 2)...")
-            text = ""; method = "OCR"; f.seek(0)
-            tier2_ok = False
-            try:
-                import concurrent.futures
-                images = convert_from_bytes(f.read(), dpi=300)
-                bar2 = st.progress(0)
-
-                def _ocr_page(args):
-                    idx, img = args
-                    if HAS_CV2: img = preprocess_scan(img)
-                    return idx, pytesseract.image_to_string(
-                        img, lang='eng', config='--psm 6' if HAS_CV2 else '')
-
-                with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
-                    futures = {pool.submit(_ocr_page, (i, img)): i
-                               for i, img in enumerate(images)}
-                    results = {}
-                    for future in concurrent.futures.as_completed(futures):
-                        i, ocr = future.result()
-                        results[i] = ocr
-                        bar2.progress(len(results) / len(images))
-
-                for i in sorted(results):
-                    if results[i].strip():
-                        text += f"\n[PAGE {i+1}]\n{results[i]}\n"
-                bar2.empty()
-
-                tier2_chars = len(re.sub(r'\[PAGE \d+\]|\s+', '', text))
-                if tier2_chars >= 200:
-                    tier2_ok = True
-                    st.success(
-                        f"Tesseract OCR complete: {len(text):,} chars "
-                        f"from {len(images)} pages")
-                else:
-                    st.warning(
-                        f"Tesseract yielded only {tier2_chars} chars — "
-                        "this scan may be too degraded. Trying Claude Vision (Tier 3)...")
-
-            except Exception as e:
-                images = None
-                st.warning(f"Tesseract OCR failed: {e}. Trying Claude Vision fallback (Tier 3)...")
-
-            # ── Tier 3: Claude Vision fallback ───────────────────
-            if not tier2_ok:
-                try:
-                    # Re-render images if Tesseract crashed before doing so
-                    if images is None:
-                        f.seek(0)
-                        images = convert_from_bytes(f.read(), dpi=200)
-                    st.info(
-                        f"Falling back to Claude Vision OCR on {len(images)} page(s). "
-                        "This uses image tokens (~$0.002–0.004/page).")
-                    text   = ""
-                    method = "Claude Vision OCR"
-                    text   = _claude_vision_ocr(images, ai, model_id, max_chars)
-                    vision_chars = len(re.sub(r'\[PAGE \d+\]|\s+', '', text))
-                    if vision_chars >= 50:
-                        st.success(
-                            f"Claude Vision OCR complete: {len(text):,} chars "
-                            f"from {len(images)} pages")
-                    else:
-                        st.error(
-                            "Claude Vision also returned minimal text. "
-                            "The document may be encrypted, corrupt, or contain "
-                            "only images without text content.")
-                except Exception as vision_err:
-                    st.error(
-                        f"Claude Vision OCR failed: {vision_err}. "
-                        "Try a cleaner scan or a text-based PDF.")
-
-        elif is_scanned and not HAS_OCR:
-            # No Tesseract — go straight to Claude Vision
-            # pdf2image (convert_from_bytes) is still needed to rasterise the pages.
-            # It's installed with pytesseract in most setups, but guard here.
-            st.info("Tesseract not installed. Attempting Claude Vision OCR (Tier 3)...")
+        if is_scanned:
+            # ── Local-first OCR ladder ────────────────────────────
+            # PaddleOCR reads on this machine at zero cost and beat
+            # Claude Vision on the hardest scanned document we have.
+            # Claude Vision now runs only if the user explicitly allows
+            # it for this document, because a page image cannot be
+            # redacted before it leaves — which is what made the old
+            # automatic fallback inconsistent with the privacy claim.
             f.seek(0)
-            try:
-                from pdf2image import convert_from_bytes as _cfb
-                images = _cfb(f.read(), dpi=200)
-                text   = ""
-                method = "Claude Vision OCR"
-                text   = _claude_vision_ocr(images, ai, model_id, max_chars)
-                vision_chars = len(re.sub(r'\[PAGE \d+\]|\s+', '', text))
-                if vision_chars >= 50:
-                    st.success(
-                        f"Claude Vision OCR complete: {len(text):,} chars from {len(images)} pages")
-                else:
-                    st.error("Claude Vision returned minimal text. Check the document quality.")
-            except Exception as vision_err:
-                st.error(f"Claude Vision OCR failed: {vision_err}")
+            images = _rasterize_pdf(f.read(), dpi=300)
+            if images is None:
+                return None
+
+            allow_net = st.session_state.get("allow_vision_fallback", False)
+            engines = ", ".join(ocr_engine.available_engines())
+            st.info(f"Scanned PDF detected. Reading locally ({engines}).")
+
+            result = ocr_engine.read_document(
+                text_layer="", images=images, page_count=len(images),
+                allow_network_fallback=allow_net,
+                vision_reader=(lambda imgs: _claude_vision_ocr(
+                    imgs, ai, model_id, max_chars)),
+                preprocess=(preprocess_scan if HAS_CV2 else None),
+            )
+
+            text = result.text
+            method = result.engine
+            _audit.info("OCR engine=%s pages=%d local_only=%s",
+                        result.engine, result.pages, result.local_only)
+
+            if result.ok:
+                st.success(f"{result.engine}: {len(text):,} chars from "
+                           f"{result.pages} page(s).")
+                st.caption(result.disclosure())
+                for note in result.notes:
+                    st.caption(note)
+            else:
+                st.error("This document could not be read on this machine.")
+                for note in result.notes:
+                    st.caption(note)
+                if not allow_net:
+                    st.checkbox(
+                        "Read this document with Claude Vision instead "
+                        "(page images will be sent to the AI provider)",
+                        key="allow_vision_fallback")
 
     elif ext == 'docx':
         text = "\n".join(p.text for p in DocxDoc(f).paragraphs if p.text.strip())
@@ -924,7 +819,7 @@ def extract_text_from_file(f, max_chars=500_000):
         text = f.read().decode('utf-8', errors='replace')
 
     # Prepend an OCR notice so the AI handles artifacts gracefully
-    if method in ("OCR", "Claude Vision OCR"):
+    if method not in ("text", ocr_engine.ENGINE_TEXT_LAYER):
         notice = (
             f"[OCR NOTICE: Text extracted via {method}. "
             "Some characters may be misread — interpret in most likely legal context.]\n\n"
@@ -1387,6 +1282,23 @@ STATUTE_URLS = {
     "Bhasin v Hrynew": "https://www.canlii.org/en/ca/scc/doc/2014/2014scc71/2014scc71.html",
     "Bardal": "https://www.canlii.org/en/on/onsc/doc/1960/1960canlii86/1960canlii86.html",
     "Working for Workers Act": "https://www.ontario.ca/laws/statute/21w26",
+    # Residential / consumer statutes (added after live-test finding: the
+    # validator flagged RTA citations as unverifiable because the index
+    # only covered commercial statutes)
+    "Residential Tenancies Act": "https://www.ontario.ca/laws/statute/06r17",
+    "RTA": "https://www.ontario.ca/laws/statute/06r17",
+    "O. Reg. 9/18": "https://www.ontario.ca/laws/regulation/180009",
+    "Ontario Regulation 9/18": "https://www.ontario.ca/laws/regulation/180009",
+    "Landlord and Tenant Board": "https://tribunalsontario.ca/ltb/",
+    "Consumer Protection Act": "https://www.ontario.ca/laws/statute/02c30",
+    "Construction Act": "https://www.ontario.ca/laws/statute/90c30",
+    "Employment Standards Act": "https://www.ontario.ca/laws/statute/00e41",
+    "ESA": "https://www.ontario.ca/laws/statute/00e41",
+    "Arthur Wishart Act": "https://www.ontario.ca/laws/statute/00a03",
+    "Residential Tenancy Act BC": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/02078_01",
+    "Civil Code of Québec": "https://www.legisquebec.gouv.qc.ca/en/document/cs/CCQ-1991",
+    "Interest Act": "https://laws-lois.justice.gc.ca/eng/acts/i-15/",
+    "Sale of Goods Act": "https://www.ontario.ca/laws/statute/90s01",
 }
 
 def generate_source_links(analysis_text):
@@ -1407,7 +1319,19 @@ def build_system_prompt(mode, province, playbook_text="",
                         deal_ctx: DealContext = None):
     prov = PROVINCE_RULES.get(province, PROVINCE_RULES["Other / Multi-Province"])
     ct = contract_type if contract_type != "Auto-Detect" else "default"
+    _profile_type = contract_type if contract_type not in ("", "Auto-Detect", "default") else ""
+    _pc, _pl, _pk = get_profile(_profile_type)
+    clause_list_str = ", ".join(_pl.values())
+    clause_keys_str = ", ".join(_pc)
     benchmarks_str = format_benchmarks_for_prompt(ct)
+    if _profile_type in CONTRACT_TYPE_PROFILES:
+        # Specialized profile: commercial market benchmarks do not apply
+        benchmarks_str = (
+            "This is a specialized contract type. Commercial market "
+            "benchmarks do NOT apply. Benchmark each clause against the "
+            "governing statutory standard for this contract type (for "
+            "residential tenancies: the Residential Tenancies Act, 2006 "
+            "and O. Reg. 9/18 Standard Lease) rather than commercial norms.")
 
     # Get deal-context-aware variable values for precedent rendering
     variables = get_variable_values(deal_ctx, ct) if deal_ctx else {}
@@ -1443,7 +1367,8 @@ deviates from the firm playbook, flag the deviation explicitly.
 {playbook_text}
 """ if playbook_text else ""
 
-    clause_list_str = ", ".join(MANDATORY_CLAUSE_LABELS.values())
+    _profile_type = contract_type if contract_type not in ("", "Auto-Detect", "default") else ""
+    _pc, _pl, _pk = get_profile(_profile_type)
 
     return f"""You are a senior Canadian contract lawyer conducting a thorough first-pass review.
 
@@ -1481,6 +1406,9 @@ ANTI-HALLUCINATION RULES — MANDATORY:
 
 MANDATORY 15-CLAUSE CHECKLIST:
 You MUST evaluate ALL of the following: {clause_list_str}.
+In "mandatory_clause_review", the "clause_category" field MUST use EXACTLY
+these keys and no others: {clause_keys_str}. Do not add categories from
+other contract types.
 If any is absent, flag it under Missing Protections.
 
 MARKET BENCHMARKS — compare each clause against these quantitative standards:
@@ -1682,7 +1610,7 @@ def render_heatmap(clause_review):
     cells = ""
     for item in clause_review:
         cat   = item.get("clause_category","")
-        label = html_escape(MANDATORY_CLAUSE_LABELS.get(cat, cat.replace("_"," ").title()))
+        label = html_escape(ACTIVE_LABELS.get(cat, cat.replace("_"," ").title()))
         level = html_escape(item.get("risk_level","N/A").upper())
         css   = css_map.get(item.get("risk_level","N/A").upper(), "heat-na")
         cells += f'<div class="heat-cell {css}"><b>{label}</b><br/>{level}</div>'
@@ -1755,7 +1683,7 @@ _W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
 def _w(tag):
     return f'{{{_W}}}{tag}'
 
-def _make_del_run(para, text, author="ContractCheck Pro v12.6", date=None):
+def _make_del_run(para, text, author="ContractShield v12.6", date=None):
     """Add a w:del element (strikethrough tracked deletion) to a paragraph."""
     if date is None:
         date = datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -1776,7 +1704,7 @@ def _make_del_run(para, text, author="ContractCheck Pro v12.6", date=None):
     del_elem.append(del_run)
     para._p.append(del_elem)
 
-def _make_ins_run(para, text, author="ContractCheck Pro v12.6", date=None):
+def _make_ins_run(para, text, author="ContractShield v12.6", date=None):
     """Add a w:ins element (tracked insertion) to a paragraph."""
     if date is None:
         date = datetime.now().strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -1816,7 +1744,7 @@ def make_redline_docx(data, meta) -> bytes:
     r.font.size = Pt(14); r.font.bold = True; r.font.color.rgb = nv
     doc.add_paragraph(
         f"RE: {meta['name']}\nDate: {datetime.now().strftime('%B %d, %Y')}\n"
-        f"Prepared by: ContractCheck Pro v12.6\n"
+        f"Prepared by: ContractShield v12.6\n"
         f"Note: This document uses true OOXML track changes (w:ins/w:del). "
         f"Open in Microsoft Word and use Review > Accept/Reject Changes.")
     doc.add_paragraph()
@@ -1862,7 +1790,7 @@ def make_redline_docx(data, meta) -> bytes:
     doc.add_page_break()
     disc_p = doc.add_paragraph()
     disc_r = disc_p.add_run(
-        "Generated by ContractCheck Pro v12.6. Uses OOXML w:ins/w:del track changes. "
+        "Generated by ContractShield v12.6. Uses OOXML w:ins/w:del track changes. "
         "All amendments must be reviewed and approved by qualified counsel before use.")
     disc_r.font.size = Pt(8); disc_r.font.italic = True
     disc_r.font.color.rgb = RGBColor(120,120,120)
@@ -1905,7 +1833,7 @@ def make_docx_report(data, meta, citation_issues=None) -> bytes:
         f"Jurisdiction: {meta.get('province','')}  |  Output Mode: {meta.get('output_mode','')}",
     ]
     if meta.get('matter_id'): info_lines.append(f"Matter ID: {meta['matter_id']}")
-    info_lines.append(f"Date: {datetime.now().strftime('%B %d, %Y')}  |  Prepared by: ContractCheck Pro v12.6 (AI First-Pass)")
+    info_lines.append(f"Date: {datetime.now().strftime('%B %d, %Y')}  |  Prepared by: ContractShield v12.6 (AI First-Pass)")
     info_lines.append("Status: FOR PARTNER REVIEW — NOT FOR CLIENT DISTRIBUTION")
     doc.add_paragraph("\n".join(info_lines))
     p = doc.add_paragraph(); r = p.add_run("_"*72)
@@ -1935,7 +1863,7 @@ def make_docx_report(data, meta, citation_issues=None) -> bytes:
         for item in clause_review:
             row = tbl.add_row().cells
             cat = item.get("clause_category","")
-            row[0].text=MANDATORY_CLAUSE_LABELS.get(cat, cat.replace("_"," ").title())
+            row[0].text=ACTIVE_LABELS.get(cat, cat.replace("_"," ").title())
             row[1].text=item.get("assessment","")
             row[2].text=item.get("risk_level","")
             row[3].text=item.get("confidence","")
@@ -2030,7 +1958,7 @@ def make_docx_report(data, meta, citation_issues=None) -> bytes:
     p=doc.add_paragraph(); r=p.add_run("DISCLAIMER")
     r.font.size=Pt(9); r.font.bold=True; r.font.color.rgb=RGBColor(120,120,120)
     p=doc.add_paragraph()
-    r=p.add_run("This memorandum was generated by ContractCheck Pro v12.6 as an AI-assisted first-pass review. "
+    r=p.add_run("This memorandum was generated by ContractShield v12.6 as an AI-assisted first-pass review. "
                 "It does not constitute legal advice and must be reviewed by qualified counsel before any reliance, "
                 "client communication, or execution decision. The reviewing lawyer is responsible for verifying all "
                 "citations, legal analysis, and proposed clause language.")
@@ -2085,7 +2013,7 @@ def make_pdf_report(data, meta, citation_issues=None):
         ["Counterparty:",data.get('counterparty','N/A')],
         ["Jurisdiction:",meta.get('province','')],
         ["Date:",        datetime.now().strftime("%B %d, %Y")],
-        ["Prepared by:", "ContractCheck Pro v12.6 (AI First-Pass)"],
+        ["Prepared by:", "ContractShield v12.6 (AI First-Pass)"],
         ["Status:",      "FOR PARTNER REVIEW"],
     ]
     if meta.get('matter_id'): rows.insert(1,["Matter ID:",meta['matter_id']])
@@ -2118,7 +2046,7 @@ def make_pdf_report(data, meta, citation_issues=None):
                    "MISSING":colors.HexColor("#f3f4f6")}
         for idx, item in enumerate(clause_review,1):
             cat   = item.get("clause_category","")
-            label = MANDATORY_CLAUSE_LABELS.get(cat,cat.replace("_"," ").title())
+            label = ACTIVE_LABELS.get(cat,cat.replace("_"," ").title())
             analysis = item.get("analysis","")
             tbl_data.append([label, item.get("assessment",""), item.get("risk_level",""),
                              item.get("confidence",""), analysis[:120]+("..." if len(analysis)>120 else "")])
@@ -2172,7 +2100,7 @@ def make_pdf_report(data, meta, citation_issues=None):
     story.append(Spacer(1,20))
     story.append(HRFlowable(width="100%",thickness=0.5,color=colors.grey))
     story.append(Paragraph(
-        "This memorandum was generated by ContractCheck Pro v12.6 as an AI-assisted first-pass review. "
+        "This memorandum was generated by ContractShield v12.6 as an AI-assisted first-pass review. "
         "It does not constitute legal advice and must be reviewed by qualified counsel before any reliance or client communication.",sm))
     doc.build(story)
     return fname
@@ -2280,7 +2208,7 @@ def make_applied_redline_docx(original_text, redline_clauses, meta) -> bytes:
 
     doc.add_page_break()
     p=doc.add_paragraph()
-    r=p.add_run("AI-assisted redline generated by ContractCheck Pro v12.6. "
+    r=p.add_run("AI-assisted redline generated by ContractShield v12.6. "
                 "Uses OOXML w:ins/w:del track changes. "
                 "All amendments must be reviewed by qualified counsel before use.")
     r.font.size=Pt(8); r.font.italic=True; r.font.color.rgb=RGBColor(120,120,120)
@@ -2373,7 +2301,7 @@ def run_analysis(contract_text, clause_index, ctype, province, client_role,
     chunk-then-synthesise approach. Returns (data_dict, full_raw, elapsed, cost, is_json).
     """
     depth_cfg = {
-        "Quick Scan":          ("Top 5 issues only. Evaluate all 15 mandatory clauses but keep analysis concise.", 8000),
+        "Quick Scan":          ("Top 5 issues only. Evaluate all mandatory clauses for this contract type but keep analysis concise.", 8000),
         "Standard Review":     ("Full analysis. All sections. Comprehensive evaluation.", 16000),
         "Deep Dive + Redraft": ("Exhaustive. All sections including complete revised contract in revised_contract field.", 20000),
     }
@@ -2557,21 +2485,191 @@ Date: January 15, 2026              Date: January 15, 2026
 """
 
 
-tab_analyze, tab_compare, tab_negotiate, tab_history, tab_pipeda = st.tabs([
-    "Contract Analysis", "Version Comparison", "Negotiation Simulator",
-    "Matter History", "PIPEDA Compliance"
-])
+# ══════════════════════════════════════════════════════════════
+# CORE SERVICE — one instance, shared by every tab and by Word
+# ══════════════════════════════════════════════════════════════
+def _core_ai_caller(system_prompt, user_prompt, max_tokens=8000):
+    """Adapter so the core can reach the model through the same
+    provider, credentials and cost tracking the app already uses."""
+    resp = ai.messages.create(
+        model=model_id, max_tokens=max_tokens, system=system_prompt,
+        messages=[{"role": "user", "content": user_prompt}])
+    return "".join(getattr(b, "text", "") for b in resp.content)
+
+
+@st.cache_resource(show_spinner=False)
+def _get_policy_store():
+    try:
+        policy_store.seed_defaults()
+    except Exception as _e:
+        _audit.warning("Policy store unavailable: %s", _e)
+    return policy_store.PolicyStore()
+
+
+def _get_service():
+    return CoreService(ai_caller=_core_ai_caller,
+                       policy_store=_get_policy_store())
+
+
+@st.cache_resource(show_spinner=False)
+def _start_core_service():
+    """Start the two loopback listeners the Word add-in needs.
+
+    The JSON API on 8733, and the task pane host on 8734 over TLS
+    because Office refuses to load a pane over plain HTTP. Cached so
+    they bind once per process. Failure is non-fatal by design: the
+    desktop app is fully usable whether or not Word is ever used.
+    """
+    root = str(_Path(__file__).resolve().parent)
+    try:
+        # The served instance gets the model caller so the Word pane
+        # can run a full AI review, not only the free local scan.
+        # /scan stays free and local; /analyze is the paid path and
+        # the pane asks before using it.
+        status = serve_all(CoreService(ai_caller=_core_ai_caller,
+                                       policy_store=_get_policy_store()),
+                           asset_root=root)
+    except Exception as _e:
+        _audit.warning("Core service failed to start: %s", _e)
+        return {"api": None, "pane": None, "errors": [str(_e)]}
+    for _err in status.get("errors", []):
+        _audit.info("Core service: %s", _err)
+    return status
+
+
+CORE_STATUS = _start_core_service()
+CORE_ENDPOINT = CORE_STATUS.get("api")
+
+
+def _word_addin_registered():
+    """Is the manifest registered with Office on this PC?
+
+    Returns True, False, or None when the question does not apply
+    (not Windows). Read-only: this never writes to the registry —
+    registration is the installer's job, not the app's.
+    """
+    if os.name != "nt":
+        return None
+    try:
+        import winreg
+    except ImportError:
+        return None
+    for ver in ("16.0", "15.0"):
+        try:
+            with winreg.OpenKey(
+                    winreg.HKEY_CURRENT_USER,
+                    rf"Software\Microsoft\Office\{ver}\WEF\Developer") as k:
+                value, _ = winreg.QueryValueEx(k, "ContractShield")
+                if value:
+                    return True
+        except OSError:
+            continue
+    return False
+
+
+@st.cache_resource(show_spinner=False)
+def _cert_fingerprint():
+    try:
+        cert_path, _ = local_tls.cert_paths()
+        if os.path.exists(cert_path):
+            return local_tls.certificate_fingerprint(cert_path)
+    except Exception as _e:
+        _audit.info("Could not read the certificate fingerprint: %s", _e)
+    return None
+
+tab_analyze, tab_xray, tab_draft, tab_bilingual, tab_word, tab_compare, \
+    tab_negotiate, tab_history, tab_pipeda = st.tabs([
+        "Contract Analysis", "Contract X-Ray", "Draft", "English / French",
+        "Word", "Version Comparison", "Negotiation Simulator",
+        "Matter History", "PIPEDA Compliance"
+    ])
+
+# ══════════════════════════════════════════════════════════════
+# RIGHT-CLICK INTAKE
+# A file queued from File Explorer is picked up here on the next
+# rerun. Most contracts arrive as PDFs, so this — not the upload
+# box — is meant to be the ordinary way a document gets in.
+# ══════════════════════════════════════════════════════════════
+_intake_pending = []
+try:
+    _intake_pending = file_intake.pending()
+except Exception as _intake_err:
+    _audit.warning("Intake queue unreadable: %s", _intake_err)
+
+
+def _shell_menu_registered():
+    """Is the right-click menu installed for this user?"""
+    if os.name != "nt":
+        return None
+    try:
+        import winreg
+    except ImportError:
+        return None
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                            r"Software\Classes\.pdf\shell\ContractShield"):
+            return True
+    except OSError:
+        return False
+
 
 # ── TAB 1: CONTRACT ANALYSIS ──────────────────────────────────
 with tab_analyze:
+    if _intake_pending:
+        _entry = _intake_pending[0]
+        st.success(f"Picked up from File Explorer: **{_entry['name']}**")
+        _ic1, _ic2 = st.columns([3, 1])
+        with _ic1:
+            st.caption(file_intake.describe(_entry) +
+                       "  The file is read on this machine.")
+        with _ic2:
+            if st.button("Dismiss", key="intake_dismiss"):
+                file_intake.clear()
+                st.rerun()
+        if _entry.get("supported") and _entry.get("exists"):
+            st.session_state["intake_path"] = _entry["path"]
+            st.session_state["intake_name"] = _entry["name"]
+            file_intake.pending(consume=True)
+        else:
+            file_intake.clear()
+
+    else:
+        # Nothing queued right now. A file sent from File Explorer
+        # while this tab sits open is only seen when the script runs
+        # again, so offer the check rather than leaving the user to
+        # discover that a refresh is needed.
+        if st.button("Check for files sent from File Explorer",
+                     key="intake_check"):
+            st.rerun()
+
     col_up, col_name = st.columns([1,1], gap="large")
     with col_up:
         st.subheader("Upload Contract")
+        if _shell_menu_registered() is False:
+            st.caption(
+                "Tip: you can review a PDF without opening it. Run "
+                "`installer\\register_shell_menu.ps1` once, then right-click "
+                "any contract in File Explorer and choose "
+                "**Review with ContractShield**.")
         uploaded_main = st.file_uploader(
             "Main agreement (PDF, DOCX, or TXT)",
             type=["pdf","docx","txt"], label_visibility="collapsed")
+        # A file that arrived by right-click stands in for an upload.
+        # DiskFile presents the same interface, so both paths run
+        # through one extractor and share the OCR ladder and the
+        # privacy disclosure that goes with it.
+        if not uploaded_main and st.session_state.get("intake_path"):
+            _p = st.session_state["intake_path"]
+            if os.path.exists(_p):
+                uploaded_main = file_intake.DiskFile(_p)
+            else:
+                st.warning(f"{st.session_state.get('intake_name', 'The file')} "
+                           f"is no longer at that location.")
+                st.session_state.pop("intake_path", None)
+
         if uploaded_main:
-            st.caption(f"Main: {uploaded_main.name}  ({uploaded_main.size/1024:.0f} KB)")
+            _size = getattr(uploaded_main, "size", 0) or 0
+            st.caption(f"Main: {uploaded_main.name}  ({_size/1024:.0f} KB)")
             # Real file uploaded — exit demo mode automatically
             if st.session_state.get("demo_mode"):
                 st.session_state.demo_mode = False
@@ -2597,12 +2695,35 @@ with tab_analyze:
         adv_c1, adv_c2, adv_c3 = st.columns(3)
         with adv_c1:
             matter_id = st.text_input("File / Matter Number", placeholder="e.g. 2025-0312")
+            # Labels must match contract_profiles.PROFILES / COMMERCIAL_TYPES
+            # exactly, or picking a type here silently loses its checklist.
             ctype = st.selectbox("Contract Type", [
-                "Auto-Detect","Employment Contract","Independent Contractor",
-                "Service Agreement","Commercial Lease","NDA / Confidentiality",
-                "Partnership / Shareholder","Vendor / Supplier","Franchise Agreement",
-                "SaaS / Technology","Loan / Investment","Construction Contract",
-                "Distribution / Licensing","Other"])
+                "Auto-Detect",
+                "Agreement of Purchase and Sale",
+                "Pre-Construction Purchase Agreement",
+                "Residential Tenancy Agreement",
+                "Commercial Lease",
+                "Employment Agreement",
+                "Independent Contractor Agreement",
+                "Construction Contract",
+                "Non-Disclosure Agreement",
+                "Master Services Agreement",
+                "Consulting Agreement",
+                "Service Agreement",
+                "Home Renovation Contract",
+                "Consumer Agreement",
+                "Shareholder Agreement",
+                "Partnership Agreement",
+                "Franchise Agreement",
+                "SaaS Agreement",
+                "Software License Agreement",
+                "Distribution Agreement",
+                "Supply Agreement",
+                "Loan Agreement",
+                "Guarantee",
+                "Asset Purchase Agreement",
+                "Share Purchase Agreement",
+                "Other"])
         with adv_c2:
             province = st.selectbox("Governing Law / Jurisdiction", list(PROVINCE_RULES.keys()))
             client_role = st.selectbox("Client's Position", [
@@ -2799,58 +2920,64 @@ with tab_analyze:
                         f"{html_escape(finding.guidance)}</span></div>",
                         unsafe_allow_html=True)
 
-                if pi_summary['level'] == "HIGH":
+                # ── AUTOMATIC PI REDACTION (default ON) ──────────
+                st.markdown("**PI Redaction before AI processing**")
+                auto_redact = st.checkbox(
+                    "Redact detected PI before sending to the AI (recommended)",
+                    value=True, key="pi_auto_redact",
+                    help="HIGH/MEDIUM sensitivity personal information is replaced "
+                         "with [REDACTED_*] placeholders in the text sent for AI "
+                         "analysis. The original document never leaves this "
+                         "machine and all downloads/redlines use the original. "
+                         "Untick only if PI context is essential to the review "
+                         "and the client retainer discloses AI processing.")
+                if not auto_redact:
                     st.warning(
-                        "**Lawyer action required:** Redact identified PI before "
-                        "proceeding, OR confirm that the client retainer agreement "
-                        "includes an AI processing disclosure. "
-                        "Proceeding without action may not satisfy PIPEDA obligations.")
-                    col_proceed, col_retainer = st.columns(2)
-                    with col_proceed:
-                        if not st.checkbox(
-                                "I confirm PI handling is addressed (redacted / "
-                                "retainer disclosure obtained)",
-                                key="pi_confirmed"):
-                            st.info("Check the box above to proceed with analysis.")
-                            st.stop()
-                    with col_retainer:
-                        retainer_text = generate_retainer_disclosure(
-                            jurisdiction=province)
-                        st.download_button(
-                            "Download Retainer Disclosure Clause",
-                            data=retainer_text,
-                            file_name="AI_Processing_Retainer_Disclosure.txt",
-                            mime="text/plain",
-                            help="Add this clause to your standard client retainer agreement.")
-
-                # Auto-redact option
-                st.markdown("**Or: Auto-Redact PI before sending to AI**")
-                st.caption(
-                    "Replaces HIGH/MEDIUM sensitivity PI with [REDACTED] placeholders. "
-                    "Download, then re-upload as your contract to eliminate PI from the API call.")
-                if st.button("Generate Redacted Contract", key="auto_redact_btn"):
-                    redacted_text, redact_count = redact_personal_information(
-                        contract_text, pi_findings)
-                    st.download_button(
-                        f"Download Redacted Contract ({redact_count} substitution(s))",
-                        data      = redacted_text,
-                        file_name = f"{re.sub(chr(91) + r'^\w\s-' + chr(93), '', name or 'contract')[:30]}_redacted.txt",
-                        mime      = "text/plain",
-                        key       = "download_redacted",
-                        type      = "primary")
+                        "Redaction disabled — the AI will receive the contract "
+                        "text including detected personal information. Ensure "
+                        "the client retainer includes an AI processing "
+                        "disclosure (PIPEDA).")
+                    if pi_summary['level'] == "HIGH" and not st.checkbox(
+                            "I confirm the client retainer discloses AI "
+                            "processing of personal information",
+                            key="pi_confirmed"):
+                        st.info("Enable redaction above, or check the box to proceed.")
+                        st.stop()
+                retainer_text = generate_retainer_disclosure(jurisdiction=province)
+                st.download_button(
+                    "Download Retainer Disclosure Clause",
+                    data=retainer_text,
+                    file_name="AI_Processing_Retainer_Disclosure.txt",
+                    mime="text/plain",
+                    help="Add this clause to your standard client retainer agreement.")
         else:
             st.caption("✓ PIPEDA scan: no personal information patterns detected.")
 
-        found_clauses = detect_clauses_present(contract_text)
-        missing_mandatory = [c for c in MANDATORY_CLAUSES if c not in found_clauses]
-        completeness = round(len(found_clauses)/len(MANDATORY_CLAUSES)*100)
+        # Text sent to the AI: redacted by default when PI was detected.
+        # contract_text (the original) is retained locally for redline
+        # generation and downloads; only analysis_text leaves the machine.
+        analysis_text = contract_text
+        if pi_findings and st.session_state.get("pi_auto_redact", True):
+            analysis_text, _redact_n = redact_personal_information(
+                contract_text, pi_findings)
+            if _redact_n:
+                st.info(f"PI redaction active: {_redact_n} substitution(s) "
+                        "applied to the text sent for AI analysis. The "
+                        "original document stays on this machine.")
+
+        _type_for_profile = ctype if ctype != "Auto-Detect" else ""
+        active_clauses, active_labels, _kw = get_profile(_type_for_profile)
+        ACTIVE_LABELS.clear(); ACTIVE_LABELS.update(active_labels)
+        found_clauses = detect_clauses_present(contract_text, _type_for_profile)
+        missing_mandatory = [c for c in active_clauses if c not in found_clauses]
+        completeness = round(len(found_clauses)/len(active_clauses)*100)
         with st.expander("Pre-Analysis: Clause Detection", expanded=False):
             cols_m = st.columns(3)
-            cols_m[0].metric("Detected",   f"{len(found_clauses)} / 15")
+            cols_m[0].metric("Detected",   f"{len(found_clauses)} / {len(active_clauses)}")
             cols_m[1].metric("Absent",     len(missing_mandatory))
             cols_m[2].metric("Coverage",   f"{completeness}%")
             if missing_mandatory:
-                st.caption(f"Not detected: {', '.join(MANDATORY_CLAUSE_LABELS.get(c,c) for c in missing_mandatory)}")
+                st.caption(f"Not detected: {', '.join(active_labels.get(c,c) for c in missing_mandatory)}")
 
         # Deal context calibration panel
         if deal_ctx and (deal_ctx.contract_value_cad or deal_ctx.annual_fees_cad):
@@ -2923,12 +3050,12 @@ with tab_analyze:
         pre_scores = {}
         if deal_ctx:
             for cat in ["liability_cap", "payment_terms", "late_fees"]:
-                text_lower = contract_text.lower()
+                text_lower = analysis_text.lower()
                 snippets = []
                 for kw in CLAUSE_KEYWORDS.get(cat, []):
                     idx = text_lower.find(kw)
                     if idx != -1:
-                        snippets.append(contract_text[max(0, idx-50):idx+200])
+                        snippets.append(analysis_text[max(0, idx-50):idx+200])
                 if snippets:
                     provision_text = " ".join(snippets[:2])
                     score_result = compute_clause_risk_score(cat, provision_text, deal_ctx)
@@ -2939,7 +3066,8 @@ with tab_analyze:
         # before the AI sees the contract.  Results displayed to the
         # user and injected into the AI prompt as verified facts.
         statutory_flags = check_statutory_redlines(
-            contract_text, ctype if ctype != "Auto-Detect" else "")
+            contract_text, ctype if ctype != "Auto-Detect" else "",
+            province)
         if statutory_flags:
             with st.expander(
                     f"⚠️ Statutory Red-Lines Detected ({len(statutory_flags)})",
@@ -2982,7 +3110,7 @@ with tab_analyze:
             pre_score_note = "\n".join(note_lines)
         try:
             data, full, elapsed, cost, is_json = run_analysis(
-                contract_text, clause_index, ctype, province, client_role,
+                analysis_text, clause_index, ctype, province, client_role,
                 special, playbook_text, analysis_depth, output_mode,
                 analysis_language, model_id, use_caching, deal_ctx,
                 pre_score_note)
@@ -3040,6 +3168,26 @@ with tab_analyze:
                 "pi_findings":      pi_findings if 'pi_findings' in locals() else [],
                 "pi_summary":       pi_summary  if 'pi_summary'  in locals() else {},
             }
+
+            # Build the core analysis once, here, from the deterministic
+            # layer plus this model result. Every other surface reads it
+            # instead of re-deriving categories from the raw JSON, which
+            # is what let the heatmap, the DOCX and the checklist disagree
+            # with each other in v8.
+            try:
+                # "Auto-Detect" used to be a hint to the model only,
+                # which left the rule engine with no type and running
+                # the commercial checklist against everything.
+                _ctype_for_core = ("" if ctype == "Auto-Detect"
+                                   else ctype)
+                _core = _get_service().analyze(
+                    contract_text, contract_type=_ctype_for_core,
+                    province=province, client_role=client_role,
+                    ai_json=data)
+                st.session_state.core_analysis = _core.to_dict()
+            except Exception as _core_err:
+                _audit.warning("Core analysis failed: %s", _core_err)
+                st.session_state.pop("core_analysis", None)
 
         # Save to persistent matter store.
         # The analysis_json contains verbatim_text fields (direct contract quotes).
@@ -3170,7 +3318,7 @@ with tab_analyze:
                     scorecard_html += '<tr style="background:#0d1b2a;color:white;"><th style="padding:6px;text-align:left;">Clause</th><th style="padding:6px;">Risk</th><th style="padding:6px;">Enforceability</th><th style="padding:6px;text-align:left;">Benchmark</th></tr>'
                     for item in clause_review:
                         cat    = item.get("clause_category","")
-                        label  = html_escape(MANDATORY_CLAUSE_LABELS.get(cat, cat.replace("_"," ").title()))
+                        label  = html_escape(ACTIVE_LABELS.get(cat, cat.replace("_"," ").title()))
                         rlvl   = html_escape(str(item.get("risk_level","N/A")))
                         rbg    = {"CRITICAL":"#fce4e4","HIGH":"#fef3c7","MEDIUM":"#fef9c3","LOW":"#dcfce7","MISSING":"#f3f4f6"}.get(item.get("risk_level",""),"#fff")
                         enf    = item.get("enforceability_pct","")
@@ -3305,7 +3453,7 @@ Documents:           {doc_count}
 Contract Length:     {chars:,} characters ({chars//4:,} est. tokens)
 Extraction Method:   {extraction_method}
 Chunked Analysis:    {'Yes (' + str(len(_split_into_chunks(contract_text))) + ' chunks)' if is_chunked else 'No'}
-Sections Analysed:   15 mandatory clause categories
+Sections Analysed:   {len(active_clauses)} mandatory clause categories (type-specific)
 Analysis Duration:   {elapsed:.1f} seconds
 Risk Score:          {score} ({risk})
 Estimated Cost:      ${cost:.4f}
@@ -3323,7 +3471,23 @@ Reviewer Signature:  ____________________________
 
             with audit_col2:
                 st.subheader("Partner Review Checklist")
-                checklist_items = [
+                if ctype == "Residential Tenancy Agreement":
+                    checklist_items = [
+                        "Confirm deposit structure complies with RTA s.105-106 (last month's rent only, interest at prescribed rate)",
+                        "Verify no late-payment fees or charges (RTA s.134)",
+                        "Check entry provisions meet 24-hour written notice standard (s.26-27)",
+                        "Confirm termination provisions defer to RTA statutory grounds and N-forms (ss.44, 47-69)",
+                        "Verify no void no-pet provision relied upon (s.14; condo declaration exception)",
+                        "Confirm maintenance/wear-and-tear allocation follows s.20/s.33",
+                        "Check no mandatory post-dated cheques or auto-payments (s.108)",
+                        "Confirm Ontario Standard Lease (O.Reg 9/18) used or demanded",
+                        "Verify any additional terms don't conflict with the Standard Lease (conflicting terms void)",
+                        "Assess Human Rights Code implications of occupancy/guest restrictions",
+                        "Confirm rent increase provisions respect guideline and 90-day notice (ss.116-126)",
+                        "Independent review of all AI conclusions before client reliance",
+                    ]
+                else:
+                    checklist_items = [
                     "Verify governing law and jurisdiction clause",
                     "Confirm liability cap enforceability and adequacy",
                     "Check indemnity scope and mutuality",
@@ -3654,7 +3818,7 @@ with tab_history:
                 st.download_button(
                     "Download matters.json",
                     data      = json.dumps(all_data, indent=2, default=str),
-                    file_name = f"contractcheck_matters_{datetime.now().strftime('%Y%m%d')}.json",
+                    file_name = f"contractshield_matters_{datetime.now().strftime('%Y%m%d')}.json",
                     mime      = "application/json",
                     key       = "hist_download_json")
         with exp_cols[1]:
@@ -3709,8 +3873,10 @@ with tab_pipeda:
     status_items = [
         ("Contract text retention", "✓ None — discarded after session", "#15803d"),
         ("Local DB storage",        "✓ Metadata only (text stripped)", "#15803d"),
-        ("Anthropic training",      "✓ Opt-out via commercial API",    "#15803d"),
-        ("Cross-border transfer",   "⚠ US infrastructure — disclose",  "#B8860B"),
+        ("Model training on data",  "✓ None — commercial terms",       "#15803d"),
+        (("Cross-border transfer", "⚠ AWS US inference — disclosed in retainer", "#B8860B")
+         if ai_provider_choice == PROVIDER_BEDROCK else
+         ("Cross-border transfer", "⚠ US infrastructure — disclose", "#B8860B")),
     ]
     for col, (label, status, color) in zip(status_cols, status_items):
         col.markdown(
@@ -3821,7 +3987,7 @@ with tab_pipeda:
          "All AI analysis is reviewed by a qualified lawyer before reliance.",
          "Do not share AI outputs directly with clients without review."),
         ("Principle 7 — Safeguards",
-         "Ensure the matter store database (~/.contractcheck_matters.db) is on "
+         "Ensure the matter store database (~/.contractshield_matters.db) is on "
          "an encrypted drive or encrypted volume.",
          "Restrict access to authorized personnel only."),
         ("Principle 8 — Openness",
@@ -3848,14 +4014,39 @@ with tab_pipeda:
         "and Law Society professional responsibility obligations.")
 
 
-with st.expander("About ContractCheck Pro v12.6"):
-    st.markdown("""**ContractCheck Pro v12.6** — the most capable Canadian AI contract review tool available.
+# ── NEW SURFACES: X-Ray, Draft, English/French ────────────────
+# Views over the Contract Intelligence Core. They receive what this
+# module owns (tab handles, the service factory, the model caller,
+# the file extractor) rather than importing back into app.py.
+try:
+    surfaces.render({
+        "tab_xray":         tab_xray,
+        "tab_draft":        tab_draft,
+        "tab_bilingual":    tab_bilingual,
+        "tab_word":         tab_word,
+        "core_status":      CORE_STATUS,
+        "addin_registered": _word_addin_registered(),
+        "shell_menu_registered": _shell_menu_registered(),
+        "cert_fingerprint": _cert_fingerprint(),
+        "get_service":      _get_service,
+        "get_policy_store": _get_policy_store,
+        "ai_caller":        _core_ai_caller,
+        "extract_text":     extract_text_from_file,
+    })
+except Exception as _surface_err:
+    _audit.exception("Surface rendering failed: %s", _surface_err)
+    with tab_xray:
+        st.error(f"The X-Ray surface failed to load: {_surface_err}")
+
+
+with st.expander("About ContractShield v12.6"):
+    st.markdown("""**ContractShield v12.6** — the most capable Canadian AI contract review tool available.
 
 **v12.0 — Major New Capabilities:**
 - **Unlimited document length** — contracts of any size analysed completely via an overlapping chunk-then-synthesise pipeline. No silent truncation. Enterprise agreements, M&A documents, and 100+ page construction contracts all handled.
 - **Persistent matter history** — every analysis saved to a local SQLite database. Browse, reload, and compare past matters. Export all matters as JSON.
 - **True OOXML track changes** — redline DOCX uses `w:ins`/`w:del` XML elements. Microsoft Word shows real Track Changes that can be accepted or rejected natively by opposing counsel.
-- **Vetted precedent clause library** — 40+ pre-approved Canadian replacement clauses (liability caps, indemnities, IP, termination, force majeure, governing law, and more) by contract type. AI adapts from vetted precedent rather than drafting from scratch.
+- **Vetted precedent clause library** — 35 pre-approved Canadian replacement clauses (liability caps, indemnities, IP, termination, force majeure, governing law, and more) by contract type. AI adapts from vetted precedent rather than drafting from scratch.
 - **Multi-document support** — upload main agreement plus up to 4 schedules, exhibits, or SOWs. All analysed together. Cross-document references flagged.
 - **All v11 bug fixes included:** correct model names, temp file cleanup, file handle safety, ReportLab unique style names, OCR threading, `dir()` check replacement.
 

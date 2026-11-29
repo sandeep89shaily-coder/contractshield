@@ -166,7 +166,7 @@ class DealContext:
 
         # Warn on unrecognised input values that silently fall back to defaults
         import logging as _log
-        _logger = _log.getLogger("contractcheck_audit")
+        _logger = _log.getLogger("contractshield_audit")
         if self.industry not in INDUSTRY_RISK_TIERS:
             _logger.warning(
                 f"DealContext: unrecognised industry {self.industry!r} — "

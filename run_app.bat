@@ -1,18 +1,20 @@
 @echo off
-title ContractCheck Pro v12.5
-echo Starting ContractCheck Pro...
+title ContractShield
+echo Starting ContractShield...
 
 :: 1. Navigate to the folder where this bat file is located
 cd /d "%~dp0"
 
-:: 2. Activate the virtual environment (adjust '.venv' if yours is named differently)
+:: 2. Activate the virtual environment if one exists
 if exist .venv\Scripts\activate.bat (
     call .venv\Scripts\activate.bat
 ) else (
-    echo [WARNING] Virtual environment not found. Trying global python...
+    echo [INFO] No virtual environment found. Using global Python.
 )
 
-:: 3. Run the Streamlit app
+:: 3. Run the Streamlit app.
+::    The Word add-in's local service starts inside the app itself
+::    on 127.0.0.1:8733, so keep this window open while using Word.
 streamlit run app.py
 
 pause
