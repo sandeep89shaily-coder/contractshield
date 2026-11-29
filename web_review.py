@@ -5,7 +5,7 @@ import zipfile
 from web_repair import repair_recommendations, apply_release_gate
 from web_context import select_type, contract_amount_signals
 from web_quality import risk_indicator, normalize_draft, inspect_draft, consistency_warnings, risk_band, financial_signals
-from web_authorities import drafting_references, ontario_references
+from web_authorities import drafting_references, ontario_references, citation_review
 
 MAX_BYTES = 10 * 1024 * 1024
 MAX_CHARS = 60000
@@ -103,6 +103,8 @@ def review(text, province, role, caller, contract_type=''):
         final_audit = audit_recommendations(text, province, role, issues, caller)
     else:
         final_audit = audit
+    for index in citation_review(issues):
+        issues[index]["quality_warnings"].append("Model-generated citation or link requires independent legal verification; not a validated authority.")
     apply_release_gate(issues, scan.contract_type, final_audit, repair)
     score = risk_indicator(issues, findings)
     return {"summary": result["summary"], "issues": issues, "questions": result["questions"],
