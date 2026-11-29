@@ -250,3 +250,42 @@ with st.expander("Track proposed amendments in a revised agreement"):
                     st.caption(row["status"].replace("_", " "))
             except Exception:
                 st.error("Amendment tracking unavailable within preview limits.")
+
+with st.expander("Draft a synthetic commercial agreement"):
+    from web_drafting import DRAFT_TYPES, generate_sample
+    st.caption("Sample drafting only. Up to two model completions plus provider retries; paid API usage. No real names or confidential deal information.")
+    draft_type=st.selectbox("Sample agreement type",DRAFT_TYPES)
+    draft_role=st.selectbox("Drafting perspective",["Seller / supplier","Buyer / customer"])
+    requirements=st.text_area("Synthetic requirements, one per line",max_chars=4000)
+    if st.button("Generate preliminary draft"):
+        try:
+            from web_model import complete_review
+            client=build_client(PROVIDER_DEEPSEEK)
+            model=DEEPSEEK_MODELS["DeepSeek Flash"][PROVIDER_DEEPSEEK]
+            draft=generate_sample(draft_type,draft_role,requirements,lambda a,b,c:complete_review(client,model,a,b,c))
+            st.warning(draft["note"])
+            st.text(draft["text"])
+            for finding in draft["findings"]:
+                st.text(finding["issue"])
+            for conflict in draft["requirement_conflicts"]:
+                st.warning(conflict["requirement"]+": "+conflict["issue"])
+            st.download_button("Download preliminary sample","DRAFT — REQUIRES QUALIFIED REVIEW\n\n"+draft["text"],"sample-draft.txt","text/plain")
+        except Exception:
+            st.warning("Sample draft unavailable within preview limits.")
+
+with st.expander("Compare English and French contract versions"):
+    st.caption("Local discrepancy screening only. Upload synthetic or public sample documents in corresponding clause order.")
+    english=st.file_uploader("English version",type=["pdf","docx","txt"],key="bilingual_en")
+    french=st.file_uploader("French version",type=["pdf","docx","txt"],key="bilingual_fr")
+    if st.button("Check bilingual discrepancies"):
+        try:
+            from web_bilingual import compare_languages
+            report=compare_languages(read_document(english.name,english.getvalue()),read_document(french.name,french.getvalue()))
+            st.caption(report["note"])
+            st.text("Clause counts: English "+str(report["en_clause_count"])+", French "+str(report["fr_clause_count"]))
+            for row in report["divergences"]:
+                st.text(row["detail"])
+            if not report["divergences"]:
+                st.caption("No discrepancies detected by these limited checks.")
+        except Exception:
+            st.warning("Provide two readable documents within preview limits.")
