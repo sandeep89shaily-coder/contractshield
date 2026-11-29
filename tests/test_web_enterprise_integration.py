@@ -379,3 +379,28 @@ def test_commercial_consequence_exact_evidence():
     quote="The Customer shall pay invoices within 120 days."
     rows=consequence_scenarios({"issues":[{"title":"Payment","quote":quote}]})
     assert any(r.get("topic")=="Payment timing" and r.get("evidence")==quote for r in rows)
+
+from web_conflicts import conflict_candidates
+
+@pytest.mark.parametrize("topic,a,b",[
+    ("Payment period","Payment is due within 30 days.","Payment is due within 90 days."),
+    ("Termination notice","Either party may terminate this agreement upon 30 days written notice.","Either party may terminate this agreement upon 60 days written notice."),
+    ("Aggregate liability cap","Aggregate liability shall not exceed CAD $50,000.","Aggregate liability shall not exceed CAD $100,000."),
+    ("Confidentiality survival","Confidentiality obligations shall survive termination for 2 years.","Confidentiality obligations shall survive termination for 5 years."),
+])
+def test_conflict_candidates(topic,a,b):
+    text="Synthetic commercial agreement for testing purposes only.\n"+a+"\n"+b
+    rows=conflict_candidates(text)["items"]
+    assert any(r["topic"]==topic and r["first_evidence"]==a and r["second_evidence"]==b for r in rows)
+
+def test_conflicts_distinct_day_basis():
+    text="Synthetic commercial agreement for testing purposes only.\nPayment is due within 30 business days.\nPayment is due within 45 calendar days."
+    assert not conflict_candidates(text)["items"]
+
+def test_conflicts_same_value():
+    text="Synthetic commercial agreement for testing purposes only.\nPayment is due within 30 days.\nPayment is due within 30 days."
+    assert not conflict_candidates(text)["items"]
+
+def test_conflicts_distinct_currencies():
+    text="Synthetic commercial agreement for testing purposes only.\nAggregate liability shall not exceed CAD $50,000.\nAggregate liability shall not exceed USD $100,000."
+    assert not conflict_candidates(text)["items"]
