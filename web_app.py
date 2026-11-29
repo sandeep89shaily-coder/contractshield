@@ -141,6 +141,20 @@ if result:
             st.caption("Scenario only; defaults are illustrative, not extracted facts or recoverable damages.")
         else:
             st.caption("Proposed period must not exceed original period.")
+    with st.expander("Financial exposure scenarios"):
+        from web_exposure import SCENARIOS, calculate_exposure
+        st.caption("Enter your own confirmed assumptions. These calculations do not infer legal liability or a maximum loss.")
+        exposure_kind=st.selectbox("Financial scenario",list(SCENARIOS))
+        labels=SCENARIOS[exposure_kind]
+        first=st.number_input(labels[0],min_value=0.0,max_value=1e12,key="exposure_first_"+exposure_kind)
+        second=st.number_input(labels[1],min_value=0.0,max_value=1e12,key="exposure_second_"+exposure_kind)
+        if st.button("Calculate scenario"):
+            try:
+                exposure=calculate_exposure(exposure_kind,first,second)
+                st.metric(exposure["label"],exposure["value"]+" "+exposure["unit"])
+                st.caption(exposure["note"])
+            except ValueError as exc:
+                st.warning(str(exc))
     if role in ("Seller / supplier", "Buyer / customer"):
         from web_deal import deal_snapshot, INDUSTRY_RISK_TIERS
         with st.expander("Optional commercial deal context"):
