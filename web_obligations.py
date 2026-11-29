@@ -7,7 +7,7 @@ NOTE="Candidate extracted from original text. Verify responsible party, conditio
 # Work with original offsets, never normalized text offsets.
 PERIOD=re.compile(r"\b(?:\d{1,4}|one|two|three|four|five|six|seven|eight|nine|ten|fourteen|fifteen|thirty|sixty|ninety)\s*(?:\(\d{1,4}\)\s*)?(?:(?:business|working|calendar|banking)\s+)?(?:hours?|days?|weeks?|months?|years?)\b",re.I)
 AMBIGUOUS=re.compile(r"\b\d{1,2}/\d{1,2}/\d{2,4}\b")
-DUTY=re.compile(r"\b(?:shall|must|is required to|agrees to|will not)\b",re.I)
+DUTY=re.compile(r"\b(?:shall|must|is required to|agrees to|will not|may terminate|may cancel)\b",re.I)
 TOPICS=[
     ("Payment",r"\b(?:pay|payment|invoices?|fees|rent)\b"),
     ("Renewal",r"\brenew\w*\b"),
@@ -43,7 +43,7 @@ def extract_obligations(text):
                 b=start+p.end()
                 if any(a<d.span.end and b>pos for pos,d in dates.items()):
                     continue
-                if re.match(r"\s+of\s+[A-Za-z]",evidence[p.end():]) and re.search(r"\bdays?$",p.group(),re.I):
+                if re.match(r"\s+of\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)\b",evidence[p.end():],re.I) and re.search(r"\bdays?$",p.group(),re.I):
                     continue
                 timing.append({"stated":p.group(),"date":None,"kind":"stated_period"})
             for p in AMBIGUOUS.finditer(evidence):
