@@ -7,7 +7,7 @@ def browser_position(result):
     context = result.get("review_context", {})
     findings = []
     for index, item in enumerate(result["issues"]):
-        if item.get("release_status", "").startswith("withheld"):
+        if item.get("release_status", "") != "draft_for_review":
             continue
         priority = {"essential": NEG_MUST, "recommended": NEG_STRONG, "optional": NEG_ACCEPT}[item["priority"]]
         f = Finding(finding_id=str(index+1), clause_key="web_"+str(index+1),
