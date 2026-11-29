@@ -125,6 +125,17 @@ def make_pdf(result):
         add(row["topic"])
         add("First passage: "+row["first_evidence"])
         add("Second passage: "+row["second_evidence"])
+    from web_perspectives import dual_perspectives
+    perspectives=dual_perspectives(result)
+    if perspectives["items"]:
+        add("Both parties: commercial discussion", "Heading2")
+        add(perspectives["note"])
+        for row in perspectives["items"]:
+            add(str(row["index"])+". "+row["topic"])
+            add("Source: "+row["evidence"])
+            add("Seller / supplier interests: "+row["seller"])
+            add("Buyer / customer interests: "+row["buyer"])
+            add("Balanced discussion: "+row["discussion"])
     add("Questions to resolve", "Heading2")
     for question in result["questions"]:
         add(question)
