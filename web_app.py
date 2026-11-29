@@ -5,9 +5,9 @@ from time import monotonic
 from web_access import ACCESS
 import streamlit as st
 
-st.set_page_config(page_title="ContractShield Web", page_icon="⚖️", layout="centered")
+st.set_page_config(page_title="ContractShield Web", page_icon="⚖️", layout="wide")
 st.title("ContractShield")
-st.caption("Understand your contract before you sign.")
+st.caption("Review. Understand. Negotiate.")
 
 password = os.environ.get("CONTRACTSHIELD_PREVIEW_PASSWORD", "")
 if not password:
@@ -50,21 +50,24 @@ if not os.environ.get("DEEPSEEK_API_KEY"):
     st.error("Analysis service is not configured.")
     st.stop()
 
-uploaded = st.file_uploader("Upload your contract", type=["pdf", "docx", "txt"])
-role = st.selectbox("Which party are you?", ["", "Buyer / customer", "Seller / supplier", "Employee", "Employer", "Tenant", "Landlord", "Other"])
-if role == "Other":
-    role = st.text_input("Your role in this contract", max_chars=100)
-province = st.selectbox("Governing province", ["Ontario"])
-from core_service import TYPE_SIGNALS
-contract_type = st.selectbox("Contract type", ["Automatic detection"] + sorted(TYPE_SIGNALS))
-selected_type = "" if contract_type == "Automatic detection" else contract_type
-st.caption("Preview: readable text documents only; 10 MB, 60 PDF pages, 60,000 characters. No confidential documents.")
+workspace=st.sidebar.radio("Workspace",["Dashboard","Review Contract","Ask Your Contract","Financial Intelligence","Negotiation Centre","Compare Contracts","Draft Agreement","Privacy Centre","Export Centre"])
+with st.sidebar:
+    st.markdown("### Active contract")
+    uploaded = st.file_uploader("Upload your contract", type=["pdf", "docx", "txt"])
+    role = st.selectbox("Which party are you?", ["", "Buyer / customer", "Seller / supplier", "Employee", "Employer", "Tenant", "Landlord", "Other"])
+    if role == "Other":
+        role = st.text_input("Your role in this contract", max_chars=100)
+    province = st.selectbox("Governing province", ["Ontario"])
+    from core_service import TYPE_SIGNALS
+    contract_type = st.selectbox("Contract type", ["Automatic detection"] + sorted(TYPE_SIGNALS))
+    selected_type = "" if contract_type == "Automatic detection" else contract_type
+    st.caption("Preview: readable text documents only; 10 MB, 60 PDF pages, 60,000 characters. No confidential documents.")
 
 fingerprint = (hashlib.sha256(uploaded.getvalue()).hexdigest(), uploaded.name, role, province, selected_type) if uploaded else None
 if st.session_state.get("review_fingerprint") != fingerprint:
     st.session_state.pop("web_result", None)
 
-if st.button("Analyze my contract", type="primary"):
+if st.sidebar.button("Analyze my contract", type="primary"):
     st.session_state.pop("web_result", None)
     if not uploaded or not role.strip():
         st.error("Provide a contract and select your role.")
@@ -89,13 +92,21 @@ if st.button("Analyze my contract", type="primary"):
             st.error(f"Review failed. Diagnostic: {type(exc).__name__}" + (f" (HTTP {status})" if isinstance(status, int) else "") + (f": {detail}" if detail else "") + ". No completed review generated.")
 
 result = st.session_state.get("web_result")
-if result:
-    st.metric("Risk screening indicator", f"{result['risk_indicator']}/100")
-    st.caption(result.get("risk_band", ""))
-    context = result.get("review_context", {})
-    st.caption("Contract type: " + (context.get("contract_type") or "Uncertain") + " | " + context.get("type_source", ""))
+context = result.get("review_context", {}) if result else {}
+st.header(workspace)
+if not result and workspace in ("Dashboard","Review Contract","Ask Your Contract","Financial Intelligence","Negotiation Centre","Export Centre"):
+    st.info("Upload a nonconfidential sample in the sidebar and analyze it to begin.")
+if result and workspace == "Dashboard":
+    a,b,c=st.columns(3)
+    a.metric("Risk screening indicator",f"{result['risk_indicator']}/100")
+    b.metric("Recommendations",len(result["issues"]))
+    c.metric("Essential changes",sum(i["priority"]=="essential" for i in result["issues"]))
+    st.caption(result.get("risk_band",""))
+    st.caption("Contract type: "+(context.get("contract_type") or "Uncertain"))
     st.subheader("Contract summary")
     st.text(result["summary"])
+    st.info(result["disclaimer"])
+if result and workspace == "Review Contract":
     for item in result["issues"]:
         st.divider()
         st.subheader(item["title"])
@@ -132,6 +143,11 @@ if result:
     for ref in result.get("drafting_references", []):
         st.markdown(f"[{ref['authority']}]({ref['url']})")
         st.caption(ref["note"] + " | " + verification_label(ref) + " | Review date: " + ref["checked"])
+    st.subheader("Questions to resolve")
+    for question in result["questions"]:
+        st.text(question)
+    st.info(result["disclaimer"])
+if result and workspace == "Financial Intelligence":
     st.subheader("Financial terms to review")
     for signal in result.get("financial_signals", []):
         st.text(signal["evidence"])
@@ -182,6 +198,7 @@ if result:
         st.text(scenario["scenario"])
         st.text(scenario["action"])
         st.caption(scenario["note"])
+if result and workspace == "Negotiation Centre":
     from web_negotiation import browser_position, negotiation_email
     position = browser_position(result)
     from web_negotiation import commercial_guidelines
@@ -210,6 +227,7 @@ if result:
         with st.expander("Draft negotiation email"):
             st.text(email)
             st.download_button("Download email draft", email, "negotiation-draft.txt", "text/plain")
+if result and workspace == "Ask Your Contract":
     with st.expander("Ask about this contract"):
         st.caption("Synthetic or public samples only. Each question makes an additional paid AI request. Answers are interpretations, not legal clearance.")
         question = st.text_input("Question about the reviewed agreement", max_chars=500)
@@ -225,10 +243,7 @@ if result:
                     st.text("Source: "+quote)
             except Exception:
                 st.warning("No validated answer could be produced.")
-    st.subheader("Questions to resolve")
-    for question in result["questions"]:
-        st.text(question)
-    st.info(result["disclaimer"])
+if result and workspace == "Export Centre":
     from web_report import make_pdf
     st.download_button("Download PDF report", make_pdf(result), "contract-review.pdf", "application/pdf")
     if uploaded:
@@ -263,99 +278,102 @@ if result:
     if st.button("Clear review"):
         st.session_state.pop("web_result", None)
         st.rerun()
+if workspace == "Compare Contracts":
+    with st.expander("Compare two contract versions locally"):
+        st.caption("Text differences only. No AI call and no conclusion about acceptance or legal effect.")
+        original = st.file_uploader("Original version", type=["pdf","docx","txt"], key="compare_original")
+        revised = st.file_uploader("Revised version", type=["pdf","docx","txt"], key="compare_revised")
+        if st.button("Compare versions"):
+            if not original or not revised:
+                st.warning("Upload both versions.")
+            else:
+                try:
+                    from web_compare import compare_versions
+                    changes = compare_versions(read_document(original.name, original.getvalue()), read_document(revised.name, revised.getvalue()))
+                    st.caption(f"{len(changes)} changed text blocks. Formatting changes are not compared.")
+                    for change in changes:
+                        st.text(change["kind"].title())
+                        left,right = st.columns(2)
+                        left.text(change["original"])
+                        right.text(change["revised"])
+                except Exception:
+                    st.error("Comparison could not be completed within preview limits.")
 
-with st.expander("Compare two contract versions locally"):
-    st.caption("Text differences only. No AI call and no conclusion about acceptance or legal effect.")
-    original = st.file_uploader("Original version", type=["pdf","docx","txt"], key="compare_original")
-    revised = st.file_uploader("Revised version", type=["pdf","docx","txt"], key="compare_revised")
-    if st.button("Compare versions"):
-        if not original or not revised:
-            st.warning("Upload both versions.")
-        else:
+    with st.expander("Track proposed amendments in a revised agreement"):
+        st.caption("Checks exact wording only; does not establish acceptance or legal resolution.")
+        response = st.file_uploader("Counterparty revised agreement", type=["pdf","docx","txt"], key="counteroffer")
+        if st.button("Track amendments"):
+            if not result or not uploaded or not response:
+                st.warning("Complete an original review and upload the revised agreement.")
+            else:
+                try:
+                    from web_counteroffer import amendment_status
+                    rows = amendment_status(read_document(uploaded.name, uploaded.getvalue()),
+                                            read_document(response.name, response.getvalue()), result)
+                    for row in rows:
+                        st.text(str(row["index"]) + ". " + row["title"])
+                        st.caption(row["status"].replace("_", " "))
+                except Exception:
+                    st.error("Amendment tracking unavailable within preview limits.")
+
+    with st.expander("Compare English and French contract versions"):
+        st.caption("Local discrepancy screening only. Upload synthetic or public sample documents in corresponding clause order.")
+        english=st.file_uploader("English version",type=["pdf","docx","txt"],key="bilingual_en")
+        french=st.file_uploader("French version",type=["pdf","docx","txt"],key="bilingual_fr")
+        if st.button("Check bilingual discrepancies"):
             try:
-                from web_compare import compare_versions
-                changes = compare_versions(read_document(original.name, original.getvalue()), read_document(revised.name, revised.getvalue()))
-                st.caption(f"{len(changes)} changed text blocks. Formatting changes are not compared.")
-                for change in changes:
-                    st.text(change["kind"].title())
-                    left,right = st.columns(2)
-                    left.text(change["original"])
-                    right.text(change["revised"])
+                from web_bilingual import compare_languages
+                report=compare_languages(read_document(english.name,english.getvalue()),read_document(french.name,french.getvalue()))
+                st.caption(report["note"])
+                st.text("Clause counts: English "+str(report["en_clause_count"])+", French "+str(report["fr_clause_count"]))
+                for row in report["divergences"]:
+                    st.text(row["detail"])
+                if not report["divergences"]:
+                    st.caption("No discrepancies detected by these limited checks.")
             except Exception:
-                st.error("Comparison could not be completed within preview limits.")
+                st.warning("Provide two readable documents within preview limits.")
 
-with st.expander("Track proposed amendments in a revised agreement"):
-    st.caption("Checks exact wording only; does not establish acceptance or legal resolution.")
-    response = st.file_uploader("Counterparty revised agreement", type=["pdf","docx","txt"], key="counteroffer")
-    if st.button("Track amendments"):
-        if not result or not uploaded or not response:
-            st.warning("Complete an original review and upload the revised agreement.")
-        else:
+if workspace == "Draft Agreement":
+    with st.expander("Draft a synthetic commercial agreement"):
+        from web_drafting import DRAFT_TYPES, generate_sample
+        st.caption("Sample drafting only. Up to two model completions plus provider retries; paid API usage. No real names or confidential deal information.")
+        draft_type=st.selectbox("Sample agreement type",DRAFT_TYPES)
+        draft_role=st.selectbox("Drafting perspective",["Seller / supplier","Buyer / customer"])
+        requirements=st.text_area("Synthetic requirements, one per line",max_chars=4000)
+        if st.button("Generate preliminary draft"):
             try:
-                from web_counteroffer import amendment_status
-                rows = amendment_status(read_document(uploaded.name, uploaded.getvalue()),
-                                        read_document(response.name, response.getvalue()), result)
-                for row in rows:
-                    st.text(str(row["index"]) + ". " + row["title"])
-                    st.caption(row["status"].replace("_", " "))
+                client=build_client(PROVIDER_DEEPSEEK).with_options(max_retries=0,timeout=180.0)
+                model=DEEPSEEK_MODELS["DeepSeek Flash"][PROVIDER_DEEPSEEK]
+                draft=generate_sample(draft_type,draft_role,requirements,guarded_caller(lambda a,b,c:complete_review(client,model,a,b,c,before_request=ACCESS.reserve_request)))
+                st.warning(draft["note"])
+                st.text(draft["text"])
+                for finding in draft["findings"]:
+                    st.text(finding["issue"])
+                for conflict in draft["requirement_conflicts"]:
+                    st.warning(conflict["requirement"]+": "+conflict["issue"])
+                st.download_button("Download preliminary sample","DRAFT — REQUIRES QUALIFIED REVIEW\n\n"+draft["text"],"sample-draft.txt","text/plain")
             except Exception:
-                st.error("Amendment tracking unavailable within preview limits.")
+                st.warning("Sample draft unavailable within preview limits.")
 
-with st.expander("Draft a synthetic commercial agreement"):
-    from web_drafting import DRAFT_TYPES, generate_sample
-    st.caption("Sample drafting only. Up to two model completions plus provider retries; paid API usage. No real names or confidential deal information.")
-    draft_type=st.selectbox("Sample agreement type",DRAFT_TYPES)
-    draft_role=st.selectbox("Drafting perspective",["Seller / supplier","Buyer / customer"])
-    requirements=st.text_area("Synthetic requirements, one per line",max_chars=4000)
-    if st.button("Generate preliminary draft"):
-        try:
-            client=build_client(PROVIDER_DEEPSEEK).with_options(max_retries=0,timeout=180.0)
-            model=DEEPSEEK_MODELS["DeepSeek Flash"][PROVIDER_DEEPSEEK]
-            draft=generate_sample(draft_type,draft_role,requirements,guarded_caller(lambda a,b,c:complete_review(client,model,a,b,c,before_request=ACCESS.reserve_request)))
-            st.warning(draft["note"])
-            st.text(draft["text"])
-            for finding in draft["findings"]:
-                st.text(finding["issue"])
-            for conflict in draft["requirement_conflicts"]:
-                st.warning(conflict["requirement"]+": "+conflict["issue"])
-            st.download_button("Download preliminary sample","DRAFT — REQUIRES QUALIFIED REVIEW\n\n"+draft["text"],"sample-draft.txt","text/plain")
-        except Exception:
-            st.warning("Sample draft unavailable within preview limits.")
+if workspace == "Privacy Centre":
+    with st.expander("Local OCR and redaction preview"):
+        st.caption("Synthetic or public samples only. Scanned PDF extraction is local to the application host. No AI calls. Review all extracted text against the original; OCR may miss content.")
+        privacy_file=st.file_uploader("Sample to prepare",type=["pdf","docx","txt"],key="privacy_preview")
+        use_ocr=st.checkbox("Use local OCR for PDF pages with sparse text (maximum 10 pages)")
+        if st.button("Prepare redacted preview"):
+            try:
+                from web_privacy import redact_preview
+                from web_ocr import extract_scan
+                data=privacy_file.getvalue()
+                extracted=extract_scan(data) if use_ocr and privacy_file.name.lower().endswith(".pdf") else read_document(privacy_file.name,data)
+                prepared=redact_preview(extracted)
+                st.warning(prepared["note"])
+                for category,count in prepared["counts"].items():
+                    st.text(category+": "+str(count))
+                if prepared["remaining_categories"]:
+                    st.warning("Patterns remain: "+", ".join(prepared["remaining_categories"]))
+                st.text(prepared["text"])
+                st.download_button("Download redacted text for manual review",prepared["text"],"redacted-preview.txt","text/plain")
+            except Exception:
+                st.warning("Local preparation failed; no partial result is available.")
 
-with st.expander("Compare English and French contract versions"):
-    st.caption("Local discrepancy screening only. Upload synthetic or public sample documents in corresponding clause order.")
-    english=st.file_uploader("English version",type=["pdf","docx","txt"],key="bilingual_en")
-    french=st.file_uploader("French version",type=["pdf","docx","txt"],key="bilingual_fr")
-    if st.button("Check bilingual discrepancies"):
-        try:
-            from web_bilingual import compare_languages
-            report=compare_languages(read_document(english.name,english.getvalue()),read_document(french.name,french.getvalue()))
-            st.caption(report["note"])
-            st.text("Clause counts: English "+str(report["en_clause_count"])+", French "+str(report["fr_clause_count"]))
-            for row in report["divergences"]:
-                st.text(row["detail"])
-            if not report["divergences"]:
-                st.caption("No discrepancies detected by these limited checks.")
-        except Exception:
-            st.warning("Provide two readable documents within preview limits.")
-
-with st.expander("Local OCR and redaction preview"):
-    st.caption("Synthetic or public samples only. Scanned PDF extraction is local to the application host. No AI calls. Review all extracted text against the original; OCR may miss content.")
-    privacy_file=st.file_uploader("Sample to prepare",type=["pdf","docx","txt"],key="privacy_preview")
-    use_ocr=st.checkbox("Use local OCR for PDF pages with sparse text (maximum 10 pages)")
-    if st.button("Prepare redacted preview"):
-        try:
-            from web_privacy import redact_preview
-            from web_ocr import extract_scan
-            data=privacy_file.getvalue()
-            extracted=extract_scan(data) if use_ocr and privacy_file.name.lower().endswith(".pdf") else read_document(privacy_file.name,data)
-            prepared=redact_preview(extracted)
-            st.warning(prepared["note"])
-            for category,count in prepared["counts"].items():
-                st.text(category+": "+str(count))
-            if prepared["remaining_categories"]:
-                st.warning("Patterns remain: "+", ".join(prepared["remaining_categories"]))
-            st.text(prepared["text"])
-            st.download_button("Download redacted text for manual review",prepared["text"],"redacted-preview.txt","text/plain")
-        except Exception:
-            st.warning("Local preparation failed; no partial result is available.")
