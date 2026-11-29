@@ -141,6 +141,16 @@ if result:
             st.caption("Scenario only; defaults are illustrative, not extracted facts or recoverable damages.")
         else:
             st.caption("Proposed period must not exceed original period.")
+    if role in ("Seller / supplier", "Buyer / customer"):
+        from web_deal import deal_snapshot, INDUSTRY_RISK_TIERS
+        with st.expander("Optional commercial deal context"):
+            industry = st.selectbox("Industry", list(INDUSTRY_RISK_TIERS), index=list(INDUSTRY_RISK_TIERS).index("General / Other"))
+            deal_value = st.number_input("Confirmed contract value (CAD; zero = unknown)", min_value=0.0, max_value=1e12)
+            annual_fees = st.number_input("Confirmed annual fees (CAD; zero = unknown)", min_value=0.0, max_value=1e12)
+            snapshot = deal_snapshot(deal_value, annual_fees, industry, role)
+            st.caption("Deal size: " + snapshot["size_tier"])
+            st.caption("Illustrative payment discussion point: " + str(snapshot["payment_discussion_days"]) + " days")
+            st.caption(snapshot["note"])
     from web_negotiation import browser_position
     position = browser_position(result)
     st.subheader("Negotiation priorities")
@@ -166,3 +176,23 @@ if result:
     if st.button("Clear review"):
         st.session_state.pop("web_result", None)
         st.rerun()
+
+with st.expander("Compare two contract versions locally"):
+    st.caption("Text differences only. No AI call and no conclusion about acceptance or legal effect.")
+    original = st.file_uploader("Original version", type=["pdf","docx","txt"], key="compare_original")
+    revised = st.file_uploader("Revised version", type=["pdf","docx","txt"], key="compare_revised")
+    if st.button("Compare versions"):
+        if not original or not revised:
+            st.warning("Upload both versions.")
+        else:
+            try:
+                from web_compare import compare_versions
+                changes = compare_versions(read_document(original.name, original.getvalue()), read_document(revised.name, revised.getvalue()))
+                st.caption(f"{len(changes)} changed text blocks. Formatting changes are not compared.")
+                for change in changes:
+                    st.text(change["kind"].title())
+                    left,right = st.columns(2)
+                    left.text(change["original"])
+                    right.text(change["revised"])
+            except Exception:
+                st.error("Comparison could not be completed within preview limits.")
