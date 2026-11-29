@@ -43,9 +43,12 @@ role = st.selectbox("Which party are you?", ["", "Buyer / customer", "Seller / s
 if role == "Other":
     role = st.text_input("Your role in this contract", max_chars=100)
 province = st.selectbox("Governing province", ["Ontario"])
+from core_service import TYPE_SIGNALS
+contract_type = st.selectbox("Contract type", ["Automatic detection"] + sorted(TYPE_SIGNALS))
+selected_type = "" if contract_type == "Automatic detection" else contract_type
 st.caption("Preview: readable text documents only; 10 MB, 60 PDF pages, 60,000 characters. No confidential documents.")
 
-fingerprint = (hashlib.sha256(uploaded.getvalue()).hexdigest(), uploaded.name, role, province) if uploaded else None
+fingerprint = (hashlib.sha256(uploaded.getvalue()).hexdigest(), uploaded.name, role, province, selected_type) if uploaded else None
 if st.session_state.get("review_fingerprint") != fingerprint:
     st.session_state.pop("web_result", None)
 
@@ -64,7 +67,7 @@ if st.button("Analyze my contract", type="primary"):
                 def caller(system, user, max_tokens):
                     from web_model import complete_review
                     return complete_review(client, model, system, user, max_tokens)
-                st.session_state["web_result"] = review(text, province, role, caller)
+                st.session_state["web_result"] = review(text, province, role, caller, selected_type)
                 st.session_state["review_fingerprint"] = fingerprint
         except Exception as exc:
             import logging
@@ -78,6 +81,8 @@ result = st.session_state.get("web_result")
 if result:
     st.metric("Risk screening indicator", f"{result['risk_indicator']}/100")
     st.caption(result.get("risk_band", ""))
+    context = result.get("review_context", {})
+    st.caption("Contract type: " + (context.get("contract_type") or "Uncertain") + " | " + context.get("type_source", ""))
     st.subheader("Contract summary")
     st.text(result["summary"])
     for item in result["issues"]:
@@ -120,6 +125,20 @@ if result:
             st.caption(f"Stated payment period: {signal['days']} days")
         if "note" in signal:
             st.caption(signal["note"])
+    for amount in result.get("amount_signals", []):
+        st.text("Stated amount: " + amount["evidence"] + " (" + amount["currency"] + ")")
+    from web_context import financing_scenario
+    with st.expander("Illustrative payment financing calculator"):
+        amount = st.number_input("Invoice amount (confirm currency yourself)", min_value=0.01, value=25000.0)
+        days = st.number_input("Original payment period (days)", min_value=0, max_value=3650, value=120)
+        target = st.number_input("Proposed period (days)", min_value=0, max_value=3650, value=30)
+        rate = st.number_input("Assumed annual financing rate (%)", min_value=0.0, max_value=100.0, value=8.0)
+        if target <= days:
+            scenario = financing_scenario(amount, days, target, rate)
+            st.metric("Illustrative simple carrying cost avoided", scenario["illustrative_cost"])
+            st.caption("Scenario only; defaults are illustrative, not extracted facts or recoverable damages.")
+        else:
+            st.caption("Proposed period must not exceed original period.")
     st.subheader("Questions to resolve")
     for question in result["questions"]:
         st.text(question)
