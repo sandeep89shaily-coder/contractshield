@@ -36,6 +36,7 @@
 import os
 import anthropic
 
+PROVIDER_DEEPSEEK = "DeepSeek API"
 PROVIDER_DIRECT  = "Anthropic API (Direct)"
 PROVIDER_BEDROCK = "AWS Bedrock (your firm's AWS account)"
 
@@ -84,11 +85,19 @@ MODEL_CATALOGUE = {
 BEDROCK_REGIONAL_PREMIUM = 1.00
 
 
+DEEPSEEK_MODELS = {
+    "DeepSeek Flash": {PROVIDER_DEEPSEEK: "deepseek-flash", "input_rate": 0.30, "output_rate": 1.20},
+    "DeepSeek V4 Pro": {PROVIDER_DEEPSEEK: "deepseek-v4-pro", "input_rate": 1.32, "output_rate": 3.96},
+}
+MODEL_CATALOGUE.update(DEEPSEEK_MODELS)
+
+
 def build_client(provider: str,
                  anthropic_api_key: str = "",
                  aws_access_key_id: str = "",
                  aws_secret_access_key: str = "",
-                 aws_region: str = AWS_REGION_CANADA):
+                 aws_region: str = AWS_REGION_CANADA,
+                 deepseek_api_key: str = ""):
     """Return a configured client for the chosen provider.
 
     Direct:  needs anthropic_api_key.
@@ -98,6 +107,11 @@ def build_client(provider: str,
              the recommended setup for law firm deployments where
              the firm's own AWS account holds the credentials.
     """
+    if provider == PROVIDER_DEEPSEEK:
+        key = deepseek_api_key or os.environ.get("DEEPSEEK_API_KEY", "")
+        if not key:
+            raise ValueError("DeepSeek API key is not configured")
+        return anthropic.Anthropic(api_key=key, base_url="https://api.deepseek.com/anthropic")
     if provider == PROVIDER_BEDROCK:
         kwargs = {"aws_region": aws_region}
         if aws_access_key_id and aws_secret_access_key:
@@ -112,6 +126,8 @@ def resolve_model_id(model_label: str, provider: str) -> str:
     if not entry:
         # Fall back to first catalogue entry
         entry = next(iter(MODEL_CATALOGUE.values()))
+    if provider not in entry:
+        raise ValueError("Model is not available for the selected provider")
     return entry[provider]
 
 
@@ -127,6 +143,8 @@ def provider_disclosure(provider: str) -> str:
     """Accurate data-flow disclosure for the UI / retainer clause.
     Keeps the app's privacy statements true for whichever backend
     is active."""
+    if provider == PROVIDER_DEEPSEEK:
+        return ("Contract text is transmitted to the hosted DeepSeek API. Processing locations, retention and data use have not been validated for confidential client work. Synthetic/public non-confidential samples only.")
     if provider == PROVIDER_BEDROCK:
         return (
             "Contract text is processed by Claude on AWS Bedrock under this "
