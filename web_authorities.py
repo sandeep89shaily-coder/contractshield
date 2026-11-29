@@ -8,16 +8,16 @@ def drafting_references(issues):
         refs.append({"authority": "Interest Act, s. 4",
                      "url": "https://laws-lois.justice.gc.ca/eng/acts/I-15/section-4.html",
                      "note": "Check equivalent annual rate disclosure for subannual contractual interest; statutory exceptions apply.",
-                     "checked": "2026-11-29"})
+                     "checked": "2026-11-29", "verification": "official_text_retrieved"})
     if re.search(r"copyright|moral rights", drafts, re.I):
         refs.extend([{"authority": "Copyright Act, s. 13(4)",
                       "url": "https://laws-lois.justice.gc.ca/eng/acts/C-42/section-13.html",
                       "note": "Check signed written assignment or grant by the owner or authorized agent.",
-                      "checked": "2026-11-29"},
+                      "checked": "2026-11-29", "verification": "official_text_retrieved"},
                      {"authority": "Copyright Act, s. 14.1",
                       "url": "https://laws-lois.justice.gc.ca/eng/acts/C-42/section-14.1.html",
                       "note": "Moral rights may be waived but not assigned; copyright assignment alone does not waive them.",
-                      "checked": "2026-11-29"}])
+                      "checked": "2026-11-29", "verification": "official_search_excerpt_only"}])
     return refs
 
 def ontario_references(text, contract_type, province):
@@ -27,7 +27,7 @@ def ontario_references(text, contract_type, province):
     refs = []
     kind = (contract_type or "").lower()
     def add(authority, url, note):
-        refs.append(dict(authority=authority, url=url, note=note, checked="2026-11-29"))
+        refs.append(dict(authority=authority, url=url, note=note, checked="2026-11-29", verification="official_search_excerpt_only" if authority.endswith(("s. 5","s. 14","s. 15","ss. 105–106")) else "pending_full_verification"))
     esa = "https://www.ontario.ca/laws/statute/00e41"
     rta = "https://www.ontario.ca/laws/statute/06r17"
     if "employment" in kind:
@@ -42,3 +42,8 @@ def ontario_references(text, contract_type, province):
         if re.search(r"deposit", text, re.I):
             add("Residential Tenancies Act, 2006, ss. 105–106", rta, "Distinguish rent deposits from prohibited security deposits; confirm statutory coverage and deposit rules.")
     return refs
+
+def citation_review(issues):
+    """Conservative review flag, not an exhaustive citation parser."""
+    pattern=re.compile(r"\b(?:section|subsection|s\.|ss\.)\s*\d|\b(?:19|20)\d{2}\s+(?:SCC|ONCA|ONSC|FC|FCA)\s+\d+|\b(?:O\.?\s*Reg\.?|SOR/)\s*\d|https?://",re.I)
+    return [i for i,item in enumerate(issues) if any(pattern.search(item.get(k,"")) for k in ("title","explanation","replacement","fallback","rationale"))]
