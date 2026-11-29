@@ -68,8 +68,11 @@ if st.button("Analyze my contract", type="primary"):
                     return "".join(getattr(block, "text", "") for block in response.content)
                 st.session_state["web_result"] = review(text, province, role, caller)
                 st.session_state["review_fingerprint"] = fingerprint
-        except Exception:
-            st.error("Review could not be completed. Check the document limits, readability and preview restrictions, or try again.")
+        except Exception as exc:
+            import logging
+            status = getattr(exc, "status_code", None)
+            logging.getLogger("contractshield.web").warning("Review failed: type=%s status=%s", type(exc).__name__, status)
+            st.error(f"Review failed. Diagnostic: {type(exc).__name__}" + (f" (HTTP {status})" if isinstance(status, int) else "") + ". No completed review generated.")
 
 result = st.session_state.get("web_result")
 if result:
