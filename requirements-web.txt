@@ -6,3 +6,4 @@ reportlab>=4,<5
 cryptography>=42
 pytest>=7,<9
 pyflakes>=3,<4
+pytesseract>=0.3.13,<0.4
