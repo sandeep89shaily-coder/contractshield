@@ -232,3 +232,30 @@ def test_full_redline_split_run_skipped():
 def test_full_redline_complex_document_rejected():
     with pytest.raises(ValueError):
         apply_docx(sample_docx(table=True),result(issue()))
+
+from web_exposure import calculate_exposure
+
+@pytest.mark.parametrize("kind,a,b,value,unit",[
+    ("Liability cap comparison",50000,100000,"200.00","%"),
+    ("Early termination",15000,5000,"20000.00","CAD"),
+    ("Cancellation penalty",50000,20,"10000.00","CAD"),
+    ("Automatic renewal",2000,12,"24000.00","CAD"),
+    ("Deposit forfeiture",25000,100,"25000.00","CAD"),
+    ("Price escalation",100000,8,"8000.00","CAD"),
+    ("Indemnity claim",150000,100000,"100000.00","CAD"),
+])
+def test_financial_scenarios(kind,a,b,value,unit):
+    r=calculate_exposure(kind,a,b)
+    assert r["value"]==value and r["unit"]==unit
+    assert "Not a forecast" in r["note"]
+
+@pytest.mark.parametrize("kind,a,b",[
+    ("Liability cap comparison",0,100),
+    ("Cancellation penalty",1000,101),
+    ("Automatic renewal",100,1.5),
+    ("Early termination",-1,20),
+    ("Indemnity claim",float("nan"),10),
+])
+def test_invalid_exposure_assumptions(kind,a,b):
+    with pytest.raises(ValueError):
+        calculate_exposure(kind,a,b)
