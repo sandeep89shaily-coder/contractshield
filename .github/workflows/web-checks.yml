@@ -16,9 +16,9 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install -r requirements-web.txt
-      - run: python -m py_compile web_app.py web_review.py web_report.py ai_provider.py
-      - run: python -m pyflakes web_app.py web_review.py web_report.py ai_provider.py
-      - run: python -m pytest -q tests/test_web_review.py tests/test_web_report.py tests/test_web_integration.py
+      - run: python -m py_compile web_app.py web_review.py web_report.py web_model.py ai_provider.py
+      - run: python -m pyflakes web_app.py web_review.py web_report.py web_model.py ai_provider.py
+      - run: python -m pytest -q tests/test_web_review.py tests/test_web_report.py tests/test_web_integration.py tests/test_web_model.py
 
   container-smoke:
     runs-on: ubuntu-latest
