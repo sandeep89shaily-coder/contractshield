@@ -45,6 +45,7 @@ def repair_recommendations(text, province, role, issues, audit, caller, contract
 
 def apply_release_gate(issues, contract_type, audit, repair):
     flagged = {w["issue_index"] for w in audit.get("warnings", [])}
+    flagged.update(repair.get("revised_indices", []))
     for i, item in enumerate(issues):
         if employment_gate(item, contract_type):
             item["release_status"] = "withheld_pending_employment_law_review"
