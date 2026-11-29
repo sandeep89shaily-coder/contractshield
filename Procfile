@@ -1,1 +1,1 @@
-web: streamlit run app.py --server.port=$PORT --server.address=0.0.0.0
+web: streamlit run web_app.py --server.port=$PORT --server.address=0.0.0.0 --server.maxUploadSize=10 --server.headless=true
