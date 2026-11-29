@@ -32,6 +32,7 @@ if not st.checkbox("I confirm that my sample contains no confidential or persona
     st.stop()
 
 from web_review import read_document, review
+from web_model import complete_review
 from ai_provider import build_client, PROVIDER_DEEPSEEK, DEEPSEEK_MODELS
 
 if not os.environ.get("DEEPSEEK_API_KEY"):
@@ -65,7 +66,6 @@ if st.button("Analyze my contract", type="primary"):
                 if model not in {v[PROVIDER_DEEPSEEK] for v in DEEPSEEK_MODELS.values()}:
                     raise ValueError("Unsupported configured model.")
                 def caller(system, user, max_tokens):
-                    from web_model import complete_review
                     return complete_review(client, model, system, user, max_tokens)
                 st.session_state["web_result"] = review(text, province, role, caller, selected_type)
                 st.session_state["review_fingerprint"] = fingerprint
@@ -181,7 +181,6 @@ if result:
         if st.button("Ask contract question"):
             try:
                 from web_questions import answer_question
-                from web_model import complete_review
                 client = build_client(PROVIDER_DEEPSEEK)
                 model = DEEPSEEK_MODELS["DeepSeek Flash"][PROVIDER_DEEPSEEK]
                 answer = answer_question(read_document(uploaded.name, uploaded.getvalue()), question, context,
@@ -259,7 +258,6 @@ with st.expander("Draft a synthetic commercial agreement"):
     requirements=st.text_area("Synthetic requirements, one per line",max_chars=4000)
     if st.button("Generate preliminary draft"):
         try:
-            from web_model import complete_review
             client=build_client(PROVIDER_DEEPSEEK)
             model=DEEPSEEK_MODELS["DeepSeek Flash"][PROVIDER_DEEPSEEK]
             draft=generate_sample(draft_type,draft_role,requirements,lambda a,b,c:complete_review(client,model,a,b,c))
