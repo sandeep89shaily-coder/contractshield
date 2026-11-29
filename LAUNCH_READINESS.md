@@ -5,7 +5,7 @@ Feature freeze: defects, security, accuracy, payment and deployment only.
 
 ## Product
 Ontario-first commercial contract screening; no customer account or subscription.
-Proposed introductory CAD 2.99 / regular CAD 4.99 per review, pending measured unit economics.
+Owner-approved launch price: CAD 4.99 per review, one-time payment. Validate measured unit economics and usage limits before enabling checkout; no higher regular price has been approved.
 Do not claim legal certification, exhaustive review, guaranteed savings or confidentiality without evidence.
 
 ## Release gates
