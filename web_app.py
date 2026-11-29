@@ -164,6 +164,18 @@ if result and workspace == "Review Contract":
     for ref in result.get("drafting_references", []):
         st.markdown(f"[{ref['authority']}]({ref['url']})")
         st.caption(ref["note"] + " | " + verification_label(ref) + " | Review date: " + ref["checked"])
+    st.subheader("Potential cross-clause inconsistencies")
+    conflicts=result.get("conflicts",{})
+    st.caption(conflicts.get("note","Run a new review for cross-clause screening."))
+    if conflicts.get("limited"):
+        st.warning("Screening limit reached; additional candidates may exist.")
+    for row in conflicts.get("items",[]):
+        with st.expander(row["topic"]):
+            left,right=st.columns(2)
+            left.text(row["first_evidence"])
+            right.text(row["second_evidence"])
+    if not conflicts.get("items"):
+        st.caption("No candidates displayed by these limited checks; not proof of consistency.")
     st.subheader("Questions to resolve")
     for question in result["questions"]:
         st.text(question)
