@@ -58,3 +58,16 @@ def negotiation_email(result):
         return ""
     lines.extend(["Please let us know whether these changes can be accommodated. All terms remain subject to final review.","","Thank you."])
     return "\n".join(lines)
+
+def commercial_guidelines(contract_type):
+    """Selected discussion topics; omit legal assertions and unsourced commentary."""
+    rows=[]
+    for category in ("payment_terms","liability_cap","termination_notice","confidentiality_term","insurance"):
+        item=indicative_guideline(category,contract_type)
+        if not item:
+            continue
+        values={k:v for k,v in item["guideline"].items() if k in ("standard","floor","ceiling")}
+        if values:
+            rows.append({"topic":category.replace("_"," ").title(),"values":values,
+                         "note":"Illustrative inherited heuristic, not surveyed market data, legal limits or a recommendation for this deal."})
+    return rows
