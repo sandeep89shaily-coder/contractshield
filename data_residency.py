@@ -73,6 +73,9 @@ def classify_model_id(model_id: str, region: str = CANADA_REGION) -> dict:
     if not model_id:
         return {"residency": RESIDENCY_UNKNOWN, "reason": "No model selected."}
 
+    if model_id.lower().startswith("deepseek"):
+        return {"residency": RESIDENCY_UNKNOWN, "reason": "DeepSeek hosted API processing location is not verified."}
+
     for prefix, routing in _PREFIX_ROUTING.items():
         if model_id.startswith(prefix):
             geo = prefix.rstrip(".").upper()
