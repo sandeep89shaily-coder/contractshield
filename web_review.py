@@ -3,7 +3,7 @@ import io
 import json
 import zipfile
 from web_quality import risk_indicator, normalize_draft, inspect_draft, consistency_warnings, risk_band, financial_signals
-from web_authorities import drafting_references
+from web_authorities import drafting_references, ontario_references
 
 MAX_BYTES = 10 * 1024 * 1024
 MAX_CHARS = 60000
@@ -88,7 +88,7 @@ def review(text, province, role, caller):
     score = risk_indicator(issues, findings)
     return {"summary": result["summary"], "issues": issues, "questions": result["questions"],
             "rule_findings": findings, "risk_indicator": score,
-            "drafting_references": drafting_references(issues), "financial_signals": financial_signals(text),
+            "drafting_references": drafting_references(issues) + ontario_references(text, scan.contract_type, province), "financial_signals": financial_signals(text),
             "risk_band": risk_band(score, issues, findings), "consistency_warnings": consistency_warnings(issues),
             "review_context": {"province": province, "role": role, "contract_type": scan.contract_type},
             "disclaimer": "Screening indicator, not a probability or legal opinion. Rule references are from the recovered engine and have not been independently revalidated. Suggested wording requires human review."}
