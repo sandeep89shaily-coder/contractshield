@@ -171,6 +171,8 @@ if result:
             st.text(finding["suggestion"])
     st.subheader("Drafting quality review")
     st.caption("Correction status: " + result.get("repair", {}).get("status", "not recorded"))
+    if result.get("repair", {}).get("reason"):
+        st.caption("Correction diagnostic: " + result["repair"]["reason"].replace("_", " "))
     audit = result.get("second_pass", {})
     if audit.get("status") == "completed":
         if not audit["warnings"]:
