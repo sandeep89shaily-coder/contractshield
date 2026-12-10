@@ -10,6 +10,7 @@ from web_authorities import drafting_references, ontario_references, citation_re
 MAX_BYTES = 10 * 1024 * 1024
 MAX_CHARS = 60000
 MAX_PAGES = 60
+UNSUPPORTED_DOCX = "DOCX contains unsupported document structures; provide a complete text-only version."
 
 def read_document(name, data):
     if not data or len(data) > MAX_BYTES:
@@ -33,9 +34,25 @@ def read_document(name, data):
                 raise ValueError("DOCX expands beyond the preview limit.")
             if any(n.startswith(("word/media/", "word/embeddings/")) for n in archive.namelist()):
                 raise ValueError("DOCX contains images or embedded files; provide a complete text-only version.")
+            if any(n.startswith(("word/header", "word/footer", "word/footnotes", "word/endnotes", "word/comments")) for n in archive.namelist()):
+                raise ValueError(UNSUPPORTED_DOCX)
         doc = Document(io.BytesIO(data))
-        # Preserve paragraph and table text in document order.
+        # python-docx does not extract every Word structure. Reject rather than
+        # analyze a partial contract as if it were complete.
+        unsupported = (
+            "ins", "del", "moveFrom", "moveTo", "sdt", "customXml",
+            "fldSimple", "fldChar", "instrText", "hyperlink", "drawing",
+            "pict", "object", "txbxContent", "altChunk", "footnoteReference",
+            "endnoteReference", "commentReference", "numPr", "vanish", "webHidden",
+        )
+        if doc.element.xpath(" | ".join(".//w:" + tag for tag in unsupported)):
+            raise ValueError(UNSUPPORTED_DOCX)
         from docx.oxml.ns import qn
+        if any(element.tag not in (qn("w:p"), qn("w:tbl"), qn("w:sectPr")) for element in doc.element.body):
+            raise ValueError(UNSUPPORTED_DOCX)
+        if doc.element.xpath(".//w:tbl//w:tbl"):
+            raise ValueError(UNSUPPORTED_DOCX)
+        # Preserve paragraph and table text in document order.
         from docx.text.paragraph import Paragraph
         from docx.table import Table
         parts = []

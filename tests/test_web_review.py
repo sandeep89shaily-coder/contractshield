@@ -52,3 +52,47 @@ def test_invalid_questions():
     d["questions"] = [42]
     with pytest.raises(ValueError):
         validate_response(json.dumps(d), TEXT)
+
+
+# Contract intake must fail closed when python-docx could omit source clauses.
+def _docx_bytes(configure=None):
+    from io import BytesIO
+    from docx import Document
+    doc = Document()
+    doc.add_paragraph(TEXT)
+    if configure:
+        configure(doc)
+    buf = BytesIO()
+    doc.save(buf)
+    return buf.getvalue()
+
+def test_simple_docx_text_and_table():
+    def add_table(doc):
+        table = doc.add_table(rows=1, cols=2)
+        table.cell(0, 0).text = "Delivery"
+        table.cell(0, 1).text = "Within ten days"
+        doc.add_paragraph("Final clause.")
+    assert read_document("sample.docx", _docx_bytes(add_table)) == TEXT + "\nDelivery | Within ten days\nFinal clause."
+
+@pytest.mark.parametrize("part", ["header", "footer"])
+def test_docx_rejects_header_footer(part):
+    def configure(doc):
+        getattr(doc.sections[0], part).paragraphs[0].text = "Additional obligation."
+    with pytest.raises(ValueError, match="unsupported document structures"):
+        read_document("sample.docx", _docx_bytes(configure))
+
+def test_docx_rejects_nested_table():
+    def configure(doc):
+        outer = doc.add_table(rows=1, cols=1)
+        inner = outer.cell(0, 0).add_table(rows=1, cols=1)
+        inner.cell(0, 0).text = "Additional obligation."
+    with pytest.raises(ValueError, match="unsupported document structures"):
+        read_document("sample.docx", _docx_bytes(configure))
+
+@pytest.mark.parametrize("tag", ["ins", "del", "sdt", "fldSimple", "hyperlink", "numPr"])
+def test_docx_rejects_unsupported_markup(tag):
+    from docx.oxml import OxmlElement
+    def configure(doc):
+        doc.paragraphs[0]._p.append(OxmlElement("w:" + tag))
+    with pytest.raises(ValueError, match="unsupported document structures"):
+        read_document("sample.docx", _docx_bytes(configure))
