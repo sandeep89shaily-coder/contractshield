@@ -1,5 +1,6 @@
 """Browser-only restricted ContractShield preview."""
 import hashlib
+import json
 import os
 from time import monotonic
 from web_access import ACCESS
@@ -9,7 +10,9 @@ st.set_page_config(page_title="ContractShield Web", page_icon="⚖️", layout="
 st.markdown("""<style>
 .block-container {max-width: 1280px; padding-top: 2rem; padding-bottom: 3rem;}
 [data-testid="stMetric"] {border: 1px solid rgba(128,128,128,.25); border-radius: 12px; padding: 1rem;}
-[data-testid="stSidebar"] [role="radiogroup"] {gap: .35rem;}
+[data-testid="stFileUploader"] {border-radius: 12px;}
+[data-testid="stMetricValue"] {font-weight: 650;}
+[data-testid="stHeadingWithActionElements"] h2 {letter-spacing: -.02em;}
 [data-testid="stText"] {white-space: pre-wrap; overflow-wrap: anywhere;}
 @media (max-width: 640px) {
 .block-container {padding-left: 1rem; padding-right: 1rem; padding-top: 1rem;}
@@ -17,7 +20,7 @@ st.markdown("""<style>
 }
 </style>""",unsafe_allow_html=True)
 st.title("ContractShield")
-st.caption("Review. Understand. Negotiate.")
+st.caption("Review. Understand. Negotiate. | Ontario-first contract screening")
 
 local_no_password = os.environ.get("CONTRACTSHIELD_LOCAL_NO_PASSWORD", "") == "1"
 if local_no_password:
@@ -68,25 +71,29 @@ if not os.environ.get("DEEPSEEK_API_KEY"):
     st.error("Analysis service is not configured.")
     st.stop()
 
-workspace=st.sidebar.radio("Workspace",["Dashboard","Review Contract","Deadlines and Obligations","Both Parties","Ask Your Contract","Financial Intelligence","Negotiation Centre","Compare Contracts","Draft Agreement","Privacy Centre","Export Centre"])
-with st.sidebar:
-    st.markdown("### Active contract")
-    uploaded = st.file_uploader("Upload your contract", type=["pdf", "docx", "txt"])
-    role = st.selectbox("Which party are you?", ["", "Buyer / customer", "Seller / supplier", "Employee", "Employer", "Tenant", "Landlord", "Other"])
-    if role == "Other":
-        role = st.text_input("Your role in this contract", max_chars=100)
-    province = st.selectbox("Governing province", ["Ontario"])
-    from core_service import TYPE_SIGNALS
-    contract_type = st.selectbox("Contract type", ["Automatic detection"] + sorted(TYPE_SIGNALS))
+st.header("Upload your contract")
+with st.container(border=True):
+    st.caption("Step 1 · Select a readable sample agreement, then tell us which party you represent.")
+    uploaded = st.file_uploader("Contract file", type=["pdf", "docx", "txt"], key="active_contract")
+    left, right = st.columns(2)
+    with left:
+        role = st.selectbox("Which party are you?", ["", "Buyer / customer", "Seller / supplier", "Employee", "Employer", "Tenant", "Landlord", "Other"])
+        if role == "Other":
+            role = st.text_input("Your role in this contract", max_chars=100)
+    with right:
+        province = st.selectbox("Governing province", ["Ontario"])
+        from core_service import TYPE_SIGNALS
+        contract_type = st.selectbox("Contract type", ["Automatic detection"] + sorted(TYPE_SIGNALS))
     selected_type = "" if contract_type == "Automatic detection" else contract_type
-    st.caption("Preview: readable text documents only; 10 MB, 60 PDF pages, 60,000 characters. No confidential documents.")
+    st.caption("PDF, DOCX or TXT · 10 MB · 60 PDF pages · 60,000 characters · Nonconfidential samples only.")
+    analyze_clicked = st.button("Analyze my contract", type="primary", use_container_width=True, disabled=not uploaded or not role.strip())
 
 fingerprint = (hashlib.sha256(uploaded.getvalue()).hexdigest(), uploaded.name, role, province, selected_type) if uploaded else None
 if st.session_state.get("review_fingerprint") != fingerprint:
     for key in ("web_result","saved_answer","saved_redline"):
         st.session_state.pop(key,None)
 
-if st.sidebar.button("Analyze my contract", type="primary"):
+if analyze_clicked:
     for key in ("web_result","saved_answer","saved_redline"):
         st.session_state.pop(key,None)
     if not uploaded or not role.strip():
@@ -113,15 +120,16 @@ if st.sidebar.button("Analyze my contract", type="primary"):
 
 result = st.session_state.get("web_result")
 context = result.get("review_context", {}) if result else {}
-st.header(workspace)
-if not result and workspace in ("Dashboard","Review Contract","Deadlines and Obligations","Both Parties","Ask Your Contract","Financial Intelligence","Negotiation Centre","Export Centre"):
-    st.info("Upload a nonconfidential sample in the sidebar and analyze it to begin.")
-    if workspace=="Dashboard":
-        st.subheader("Start your first review")
-        for step in ("1. Upload a readable sample agreement.","2. Select your party and contract type.","3. Analyze, review the findings and export proposed amendments."):
-            st.text(step)
-        st.caption("You can also use Compare Contracts, Draft Agreement and Privacy Centre without an active review.")
-if result and workspace == "Dashboard":
+if not result:
+    st.info("Your full review will appear here after analysis: risks, suggested amendments, obligations, financial implications and negotiation priorities.")
+if result:
+    st.header("Your contract review")
+    st.caption("Step 2 · Explore all findings below. No need to run a new analysis for each section.")
+    from web_report import make_pdf
+    try:
+        st.download_button("Download complete PDF report", make_pdf(result), "contract-review.pdf", "application/pdf", type="primary")
+    except Exception:
+        st.warning("PDF export is unavailable for this review. Your findings remain below.")
     a,b,c=st.columns(3)
     a.metric("Risk screening indicator",f"{result['risk_indicator']}/100")
     b.metric("Recommendations",len(result["issues"]))
@@ -131,7 +139,9 @@ if result and workspace == "Dashboard":
     st.subheader("Contract summary")
     st.text(result["summary"])
     st.info(result["disclaimer"])
-if result and workspace == "Review Contract":
+if result:
+    st.divider()
+    st.header("Risks and suggested amendments")
     risk_filter=st.selectbox("Filter recommendations",["All risks","High","Moderate","Low"])
     for index,item in enumerate(result["issues"],1):
         if risk_filter!="All risks" and item["risk"].casefold()!=risk_filter.casefold():
@@ -187,7 +197,9 @@ if result and workspace == "Review Contract":
     for question in result["questions"]:
         st.text(question)
     st.info(result["disclaimer"])
-if result and workspace == "Deadlines and Obligations":
+if result:
+    st.divider()
+    st.header("Deadlines and obligations")
     obligations=result.get("obligations",{})
     st.caption(obligations.get("note","Run a new review to extract obligation candidates."))
     if obligations.get("limited"):
@@ -199,7 +211,9 @@ if result and workspace == "Deadlines and Obligations":
                 st.text(timing["stated"]+" | "+timing["kind"].replace("_"," ")+( " | "+timing["date"] if timing["date"] else ""))
     if not obligations.get("items"):
         st.caption("No candidates displayed; this does not establish that deadlines or obligations are absent.")
-if result and workspace == "Both Parties":
+if result:
+    st.divider()
+    st.header("Both parties")
     from web_perspectives import dual_perspectives
     perspectives=dual_perspectives(result)
     st.caption(perspectives["note"])
@@ -215,7 +229,9 @@ if result and workspace == "Both Parties":
             st.text(row["discussion"])
     if not perspectives["items"]:
         st.caption("No supported discussion topics displayed.")
-if result and workspace == "Financial Intelligence":
+if result:
+    st.divider()
+    st.header("Financial intelligence")
     st.subheader("Financial terms to review")
     for signal in result.get("financial_signals", []):
         st.text(signal["evidence"])
@@ -270,7 +286,9 @@ if result and workspace == "Financial Intelligence":
         st.text(scenario["scenario"])
         st.text(scenario["action"])
         st.caption(scenario["note"])
-if result and workspace == "Negotiation Centre":
+if result:
+    st.divider()
+    st.header("Negotiation strategy")
     from web_negotiation import browser_position, negotiation_email
     position = browser_position(result)
     from web_negotiation import commercial_guidelines
@@ -299,7 +317,9 @@ if result and workspace == "Negotiation Centre":
         with st.expander("Draft negotiation email"):
             st.text(email)
             st.download_button("Download email draft", email, "negotiation-draft.txt", "text/plain")
-if result and workspace == "Ask Your Contract":
+if result:
+    st.divider()
+    st.header("Ask your contract")
     with st.expander("Ask about this contract"):
         st.caption("Synthetic or public samples only. Each question makes an additional paid AI request. Answers are interpretations, not legal clearance.")
         question = st.text_input("Question about the reviewed agreement", max_chars=500)
@@ -320,9 +340,9 @@ if result and workspace == "Ask Your Contract":
             st.text(saved[2]["answer"])
             for quote in saved[2]["evidence"]:
                 st.text("Source: "+quote)
-if result and workspace == "Export Centre":
-    from web_report import make_pdf
-    st.download_button("Download PDF report", make_pdf(result), "contract-review.pdf", "application/pdf")
+if result:
+    st.divider()
+    st.header("Additional exports")
     if uploaded:
         from web_redline import make_amendment_schedule
         try:
@@ -360,13 +380,16 @@ if result and workspace == "Export Centre":
                     st.download_button("Download review-only redlined copy",redline,"review-only-redline.docx","application/vnd.openxmlformats-officedocument.wordprocessingml.document")
                 else:
                     st.caption("No amendments met the exact-match criteria.")
-    import json
     st.download_button("Download review (JSON)", json.dumps(result, ensure_ascii=False, indent=2), "contract-review.json", "application/json")
     if st.button("Clear review"):
         for key in ("web_result","saved_answer","saved_redline"):
             st.session_state.pop(key,None)
         st.rerun()
-if workspace == "Compare Contracts":
+st.divider()
+st.header("Additional tools")
+st.caption("Optional tools that do not require a new review unless noted.")
+compare_tab, draft_tab, privacy_tab = st.tabs(["Compare contracts", "Draft agreement", "Privacy and OCR"])
+with compare_tab:
     with st.expander("Compare two contract versions locally"):
         st.caption("Text differences only. No AI call and no conclusion about acceptance or legal effect.")
         original = st.file_uploader("Original version", type=["pdf","docx","txt"], key="compare_original")
@@ -412,7 +435,6 @@ if workspace == "Compare Contracts":
                 st.warning("Complete an original review and upload a revised agreement.")
             else:
                 try:
-                    import json
                     from web_revision_risk import revision_risk
                     report=revision_risk(read_document(uploaded.name,uploaded.getvalue()),read_document(revised_risk_file.name,revised_risk_file.getvalue()),result)
                     st.caption(report["note"])
@@ -455,7 +477,7 @@ if workspace == "Compare Contracts":
             except Exception:
                 st.warning("Provide two readable documents within preview limits.")
 
-if workspace == "Draft Agreement":
+with draft_tab:
     with st.expander("Draft a synthetic commercial agreement"):
         from web_drafting import DRAFT_TYPES, generate_sample
         st.caption("Sample drafting only. Up to two model completions plus provider retries; paid API usage. No real names or confidential deal information.")
@@ -484,7 +506,7 @@ if workspace == "Draft Agreement":
             st.download_button("Download preliminary sample","DRAFT — REQUIRES QUALIFIED REVIEW\n\n"+draft["text"],"sample-draft.txt","text/plain")
 
 
-if workspace == "Privacy Centre":
+with privacy_tab:
     with st.expander("Local OCR and redaction preview"):
         st.caption("Synthetic or public samples only. Scanned PDF extraction is local to the application host. No AI calls. Review all extracted text against the original; OCR may miss content.")
         privacy_file=st.file_uploader("Sample to prepare",type=["pdf","docx","txt"],key="privacy_preview")
