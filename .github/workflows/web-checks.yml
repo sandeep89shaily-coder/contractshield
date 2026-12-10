@@ -1,7 +1,7 @@
 name: Web preview checks
 on:
   push:
-    branches: [v10-17-deepseek-web, web-enterprise-integration]
+    branches: [v10-17-deepseek-web, web-enterprise-integration, 'fix/**']
   pull_request:
     branches: [v10-17-deepseek-web, web-enterprise-integration]
 permissions:
