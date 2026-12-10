@@ -17,7 +17,9 @@ def make_pdf(result):
         story.append(Spacer(1, 6))
     add("ContractShield | Contract review", "Title")
     add("Restricted preview - nonconfidential samples only")
-    add("Risk screening indicator: " + str(result["risk_indicator"]) + "/100", "Heading2")
+    add("Selected-party risk screening indicator: " + str(result["risk_indicator"]) + "/100", "Heading2")
+    if "general_risk_indicator" in result:
+        add("General contract imbalance / risk indicator: " + str(result["general_risk_indicator"]) + "/100")
     add(result.get("risk_band", ""))
     add(result["disclaimer"])
     context = result.get("review_context", {})
@@ -29,6 +31,7 @@ def make_pdf(result):
     for index, item in enumerate(result["issues"], 1):
         add(f"{index}. {item['title']}", "Heading3")
         add(f"Risk: {item['risk']} | Priority: {item['priority']}")
+        add("Selected-party impact: " + item.get("party_impact", "unknown") + " — " + item.get("party_impact_reason", "Not established."))
         for label, key in (("Original provision", "quote"), ("Risk explanation", "explanation"), ("Recommended replacement", "replacement"), ("Rationale", "rationale"), ("Compromise wording", "fallback")):
             add(label, "Heading4")
             add(item[key] or "Proposed addition (no original provision)")
@@ -57,7 +60,7 @@ def make_pdf(result):
         for warning in audit["warnings"]:
             add("Recommendation " + str(warning["issue_index"] + 1) + ": " + warning["concern"])
     elif audit.get("status") == "unavailable":
-        add("Second-pass critique unavailable. Recommendations have not received this additional check.")
+        add("Second-pass critique unavailable. Recommendations have not received this additional check. Diagnostic: " + audit.get("reason", "unknown").replace("_", " "))
     add("Relevant drafting references", "Heading2")
     from web_authorities import verification_label
     for ref in result.get("drafting_references", []):
@@ -104,6 +107,8 @@ def make_pdf(result):
     for row in position["statutory_review"]:
         add("Statutory review required: " + row["issue"])
     add("Flagged, repaired or withheld drafts are excluded from this negotiation view.")
+    if not any(position[group] for group in ("must_change", "strongly_prefer", "can_accept")):
+        add("No wording cleared the draft release gate. See the issue list for discussion topics; no draft is approved.")
     add("Deadlines and obligation candidates", "Heading2")
     obligations=result.get("obligations",{})
     if obligations.get("note"):
