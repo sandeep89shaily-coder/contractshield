@@ -75,3 +75,22 @@ def test_critique_preserves_privacy_guard():
     result = audit_recommendations("sample", "Ontario", "Supplier", [{}], blocked)
     assert result == {"status":"unavailable","warnings":[],"reason":"privacy_guard"}
     assert len(calls) == 1
+
+
+def test_critique_omits_flagged_generated_commentary_only():
+    from web_security import guarded_caller
+    from pipeda_compliance import detect_personal_information
+    rationale = "Confirm whether personal health information is involved."
+    assert detect_personal_information(rationale)
+    item = {"title":"Privacy", "quote":"", "replacement":"Protect personal information.",
+            "fallback":"Use reasonable safeguards.", "rationale":rationale}
+    def provider(system, payload, tokens):
+        sent = json.loads(payload)["issues"][0]
+        assert "rationale" not in sent
+        assert sent["replacement"] == item["replacement"]
+        assert sent["fallback"] == item["fallback"]
+        return '{"warnings":[]}'
+    result = audit_recommendations("Synthetic agreement", "Ontario", "Supplier", [item], guarded_caller(provider))
+    assert result["status"] == "completed"
+    assert result["warnings"][0]["local_privacy_hold"]
+    assert item["rationale"] == rationale
