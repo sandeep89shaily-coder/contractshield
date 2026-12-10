@@ -122,6 +122,9 @@ PI_PATTERNS = {
         # witness blocks, printed-name lines and "per:" lines.
         "regex":    (
             r'(?:signed|executed|agreed|witnessed)\s+by[:\s]+'
+            # Generic execution language is not a named signatory. Keep the
+            # exclusion narrow: complete phrases followed by punctuation/end.
+            r'(?!(?:both|the)\s+parties(?=\s*(?:[.,;!?)]|$)))'
             r'([A-Z][a-z]+(?:\s+[A-Z]\.?)?\s+[A-Z][a-z]+)'
             r'|(?:^|\n)\s*(?:per|name|print(?:ed)?\s+name|witness|tenant|'
             r'landlord|employee|purchaser|buyer|seller|vendor)\s*[:\-]\s*'
