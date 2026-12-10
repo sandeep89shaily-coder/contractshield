@@ -6,25 +6,104 @@ def make_pdf(result):
     from reportlab.lib import colors
     from reportlab.lib.styles import getSampleStyleSheet
     from reportlab.lib.pagesizes import letter
-    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak
     buf = BytesIO()
     styles = getSampleStyleSheet()
-    styles["Title"].textColor = colors.HexColor("#234b80")
-    styles["Heading2"].textColor = colors.HexColor("#234b80")
+    ink = colors.HexColor("#10251E")
+    green = colors.HexColor("#0F5132")
+    pale = colors.HexColor("#EEF3EC")
+    line = colors.HexColor("#D9DED4")
+    styles["Title"].textColor = green
+    styles["Title"].fontSize = 26
+    styles["Title"].leading = 30
+    styles["Title"].alignment = 0
+    styles["Heading2"].textColor = green
+    styles["Heading2"].spaceBefore = 14
+    styles["Heading3"].textColor = ink
+    styles["Heading4"].textColor = green
+    styles["BodyText"].fontSize = 10
+    styles["BodyText"].leading = 14
+    from reportlab.lib.styles import ParagraphStyle
+    styles.add(ParagraphStyle(name="TableText", parent=styles["BodyText"], fontSize=9, leading=12, spaceBefore=0, spaceAfter=0))
+    styles.add(ParagraphStyle(name="TableHead", parent=styles["TableText"], textColor=colors.white, fontName="Helvetica-Bold"))
+    styles.add(ParagraphStyle(name="Metric", parent=styles["BodyText"], fontSize=20, leading=24, textColor=green, fontName="Helvetica-Bold", spaceBefore=0, spaceAfter=0))
+    styles.add(ParagraphStyle(name="Small", parent=styles["BodyText"], fontSize=8, leading=11, textColor=colors.HexColor("#58645C")))
     story = []
     def add(value, style="BodyText"):
         story.append(Paragraph(escape(str(value)).replace("\n", "<br/>"), styles[style]))
         story.append(Spacer(1, 6))
-    add("ContractShield | Contract review", "Title")
-    add("Restricted preview - nonconfidential samples only")
-    add("Selected-party risk screening indicator: " + str(result["risk_indicator"]) + "/100", "Heading2")
-    if "general_risk_indicator" in result:
-        add("General contract imbalance / risk indicator: " + str(result["general_risk_indicator"]) + "/100")
-    add(result.get("risk_band", ""))
-    add(result["disclaimer"])
+    def para(value, style="TableText"):
+        return Paragraph(escape(str(value)).replace("\n", "<br/>"), styles[style])
+    def short(value, limit):
+        value = " ".join(str(value).split())
+        return value if len(value) <= limit else value[:limit].rsplit(" ", 1)[0] + "..."
+    def table(headers, rows, widths, severity_col=None):
+        cells = [[para(h, "TableHead") for h in headers]]
+        cells.extend([[para(v) for v in row] for row in rows])
+        t = Table(cells, colWidths=widths, repeatRows=1, hAlign="LEFT")
+        commands = [("BACKGROUND",(0,0),(-1,0),green), ("VALIGN",(0,0),(-1,-1),"TOP"),
+                    ("LEFTPADDING",(0,0),(-1,-1),8), ("RIGHTPADDING",(0,0),(-1,-1),8),
+                    ("TOPPADDING",(0,0),(-1,-1),7), ("BOTTOMPADDING",(0,0),(-1,-1),7),
+                    ("ROWBACKGROUNDS",(0,1),(-1,-1),[colors.white,pale]),
+                    ("LINEBELOW",(0,0),(-1,0),0.5,green), ("LINEBELOW",(0,-1),(-1,-1),0.5,line)]
+        if severity_col is not None:
+            shades = {"high":"#F8DFDA", "moderate":"#FFF1CF", "low":"#E4F0E5"}
+            for i, row in enumerate(rows, 1):
+                shade = shades.get(str(row[severity_col]).lower())
+                if shade:
+                    commands.append(("BACKGROUND",(severity_col,i),(severity_col,i),colors.HexColor(shade)))
+        t.setStyle(TableStyle(commands))
+        story.append(t)
+        story.append(Spacer(1, 8))
     context = result.get("review_context", {})
-    if context:
-        add("Contract type: " + (context.get("contract_type") or "Uncertain") + " | " + context.get("type_source", ""))
+    issues = result["issues"]
+    audit = result.get("second_pass", {})
+    repair = result.get("repair", {})
+    priority_order = {"essential":0, "recommended":1, "optional":2}
+    impact_order = {"direct":0, "both":0, "unknown":1, "indirect":2, "counterparty":3}
+    risk_order = {"high":0, "moderate":1, "low":2}
+    ranked = sorted(enumerate(issues, 1), key=lambda row: (impact_order.get(row[1].get("party_impact","unknown"),1),priority_order.get(row[1]["priority"],3),risk_order.get(row[1]["risk"],3),row[0]))
+    add("CONTRACTSHIELD  /  REVIEW REPORT", "Small")
+    add("Executive summary", "Title")
+    add("Restricted preview - nonconfidential samples only", "Small")
+    add("Perspective: " + short(context.get("role") or "Not specified", 100) + "  |  " + short(context.get("province") or "Not specified", 60))
+    add("Contract type: " + short(context.get("contract_type") or "Uncertain", 100) + "  |  " + short(context.get("type_source", ""), 40), "Small")
+    metrics = Table([[para(str(result["risk_indicator"]) + "/100","Metric"), para(str(len(issues)),"Metric"), para(str(sum(i["priority"]=="essential" for i in issues)),"Metric")],
+                     [para("Selected-party indicator"),para("Recommendations"),para("Essential priorities")]],
+                    colWidths=[164,164,164], hAlign="LEFT")
+    metrics.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,-1),pale),("VALIGN",(0,0),(-1,-1),"TOP"),("LEFTPADDING",(0,0),(-1,-1),12),("TOPPADDING",(0,0),(-1,-1),8),("BOTTOMPADDING",(0,0),(-1,-1),8),("LINEAFTER",(0,0),(1,-1),1,colors.white)]))
+    story.append(metrics)
+    story.append(Spacer(1, 6))
+    add("Risk band: " + str(result.get("risk_band","Not recorded")) + ("  |  General findings indicator: " + str(result["general_risk_indicator"]) + "/100" if "general_risk_indicator" in result else ""), "Small")
+    add("Contract summary", "Heading2")
+    add(short(result["summary"], 650))
+    add("Top priorities before signing", "Heading2")
+    if ranked:
+        table(["Ref.", "Discussion priority", "Risk", "Impact"], [[n,short(item["title"],100),item["risk"].title(),item.get("party_impact","unknown").title()] for n,item in ranked[:4]], [38,246,80,128], severity_col=2)
+    else:
+        add("No AI recommendations reported. This is not a signing clearance.")
+    add("Review status: critique " + audit.get("status","not recorded").replace("_"," ") + "; correction " + repair.get("status","not recorded").replace("_"," ") + ". All drafts require human review.", "Small")
+    add(short(result["disclaimer"],500), "Small")
+    story.append(PageBreak())
+    add("Risk matrix & negotiation checklist", "Title")
+    add("Priorities are screening suggestions, not legal findings. Ref. numbers match the full clause recommendations.", "Small")
+    if ranked:
+        table(["Ref.","Issue","Risk","Priority","Draft status"], [[n,short(i["title"],110),i["risk"].title(),i["priority"].title(),i.get("release_status","draft_for_review").replace("_"," ")] for n,i in ranked], [34,194,60,80,124], severity_col=2)
+    else:
+        add("No AI recommendations to list.")
+    add("Financial terms from the original contract", "Heading2")
+    money = [a["evidence"] + " (" + a["currency"] + ")" for a in result.get("amount_signals",[])]
+    periods = [str(s["days"]) + " days" for s in result.get("financial_signals",[]) if "days" in s]
+    add("Stated amounts: " + (short("; ".join(dict.fromkeys(money)), 300) if money else "None extracted"))
+    add("Stated payment periods: " + (short("; ".join(dict.fromkeys(periods)), 150) if periods else "None extracted"))
+    add("Amounts are not automatically contract values, liability caps or loss forecasts; confirm their purpose in the source.", "Small")
+    add("Questions to take into negotiation", "Heading2")
+    for question in result["questions"][:4]:
+        add("- " + short(question,180))
+    if len(result["questions"]) > 4:
+        add("Further questions appear in the detailed report.", "Small")
+    story.append(PageBreak())
+    add("Detailed analysis", "Title")
     add("Contract summary", "Heading2")
     add(result["summary"])
     add("Clause recommendations", "Heading2")
@@ -53,6 +132,8 @@ def make_pdf(result):
             add("Suggested wording: " + finding["suggestion"])
     add("Drafting quality review", "Heading2")
     add("Correction status: " + result.get("repair", {}).get("status", "not recorded"))
+    if result.get("repair", {}).get("reason"):
+        add("Correction diagnostic: " + result["repair"]["reason"].replace("_", " "))
     audit = result.get("second_pass", {})
     if audit.get("status") == "completed":
         if not audit["warnings"]:
@@ -147,8 +228,10 @@ def make_pdf(result):
     add("Limitations", "Heading2")
     add(result["disclaimer"])
     def footer(canvas, doc):
+        canvas.setStrokeColor(line)
+        canvas.line(54, 43, letter[0]-54, 43)
         canvas.setFont("Helvetica", 9)
-        canvas.setFillColor(colors.HexColor("#555555"))
+        canvas.setFillColor(green)
         canvas.drawString(54, 30, "ContractShield | Restricted preview")
         canvas.drawRightString(letter[0]-54, 30, str(doc.page))
     SimpleDocTemplate(buf, pagesize=letter, leftMargin=54, rightMargin=54,
