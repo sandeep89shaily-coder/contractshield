@@ -7,6 +7,8 @@ services:
       - "127.0.0.1:8501:8501"
     env_file:
       - ${CONTRACTSHIELD_ENV_FILE:?Set an external preview env file}
+    environment:
+      CONTRACTSHIELD_LOCAL_NO_PASSWORD: ${CONTRACTSHIELD_LOCAL_NO_PASSWORD:-0}
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
