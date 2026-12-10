@@ -9,6 +9,9 @@ def employment_gate(item, contract_type):
     return bool(re.search(r"terminat|dismiss|severance|just cause|wilful misconduct|probation", " ".join(item[k] for k in ("title","quote","replacement","fallback")), re.I))
 
 def repair_recommendations(text, province, role, issues, audit, caller, contract_type):
+    # Do not re-send material deliberately omitted by the critique privacy guard.
+    if any(w.get("local_privacy_hold") for w in audit.get("warnings", [])):
+        return {"status":"requires_manual_privacy_review","revised_indices":[]}
     targets = {w["issue_index"] for w in audit.get("warnings", [])}
     targets.update(i for i, item in enumerate(issues) if item.get("quality_warnings"))
     # Preserve the initial gate even if a later rewrite removes trigger words.
