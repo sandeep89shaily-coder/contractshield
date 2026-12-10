@@ -12,6 +12,9 @@ def select_type(text, chosen=""):
     head = text.strip().splitlines()[0].strip().rstrip(".:").casefold() if text.strip() else ""
     aliases = {"service agreement": "Master Services Agreement",
                "services agreement": "Master Services Agreement",
+               "commercial services agreement": "Master Services Agreement",
+               "commercial service agreement": "Master Services Agreement",
+               "equipment maintenance services agreement": "Master Services Agreement",
                "consulting agreement": "Master Services Agreement"}
     if head in aliases:
         return aliases[head], "heading_alias"
@@ -33,4 +36,4 @@ def contract_amount_signals(text):
     # Explicit currency expressions only. Do not equate any amount to contract value.
     return [{"evidence": m.group(0), "amount": m.group(1).replace(",", ""),
              "currency": "CAD" if m.group(0).upper().startswith("CAD") else "unspecified dollar currency"}
-            for m in re.finditer(r"(?<!\w)(?:CAD\s*)?\$\s*(\d{1,3}(?:,\d{3})+(?:\.\d{2})?|\d+(?:\.\d{2})?)(?![\d,]|\.\d)", text, re.I)]
+            for m in re.finditer(r"(?<!\w)(?:CAD\s*)?\$\s*(\d{1,3}(?:,\d{3})+(?:\.\d{2})?|\d+(?:\.\d{2})?)(?!\d|,\d|\.\d)", text, re.I)]
