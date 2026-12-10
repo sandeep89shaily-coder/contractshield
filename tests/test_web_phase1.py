@@ -94,3 +94,23 @@ def test_critique_omits_flagged_generated_commentary_only():
     assert result["status"] == "completed"
     assert result["warnings"][0]["local_privacy_hold"]
     assert item["rationale"] == rationale
+
+
+def test_generic_execution_language_passes_guarded_critique():
+    from web_security import guarded_caller
+    item = {"title":"Scope", "quote":"", "replacement":"No change is binding unless signed by both parties.",
+            "fallback":"Use specifications agreed by the parties.", "rationale":"Clarify approval."}
+    result = audit_recommendations("Synthetic agreement", "Ontario", "Supplier", [item],
+        guarded_caller(lambda *args: '{"warnings":[]}'))
+    assert result["status"] == "completed"
+    assert not result["warnings"]
+
+def test_actual_signature_name_still_blocks_critique():
+    from web_security import guarded_caller
+    item = {"title":"Scope", "quote":"", "replacement":"No change is binding unless signed by both parties.",
+            "fallback":"Signed by Jane Smith.", "rationale":"Clarify approval."}
+    def forbidden(*args):
+        raise AssertionError("Personal information must not reach provider")
+    result = audit_recommendations("Synthetic agreement", "Ontario", "Supplier", [item], guarded_caller(forbidden))
+    assert result["status"] == "unavailable"
+    assert result["reason"] == "privacy_guard"
