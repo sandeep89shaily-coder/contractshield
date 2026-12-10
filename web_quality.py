@@ -2,7 +2,7 @@
 import math
 import re
 
-def risk_indicator(issues, rule_findings=()):
+def risk_indicator(issues, rule_findings=(), *, party_specific=False):
     # Diminishing returns: numerous minor gaps cannot independently
     # produce the same result as multiple serious existing provisions.
     weights = {"high": .32, "moderate": .12, "low": .035}
@@ -11,6 +11,9 @@ def risk_indicator(issues, rule_findings=()):
         key = (" ".join(item["quote"].casefold().split()) if item["quote"]
                else "missing:" + item["title"].casefold().strip())
         weight = weights[item["risk"]] * (1 if item["quote"] else .55)
+        if party_specific:
+            # Unknown classifications retain full weight. Never discount statutory findings.
+            weight *= {"direct": 1.0, "both": 1.0, "indirect": .5, "counterparty": .25}.get(item.get("party_impact"), 1.0)
         groups[key] = max(groups.get(key, 0), weight)
     existing = sum(v for k, v in groups.items() if not k.startswith("missing:"))
     gaps = sum(v for k, v in groups.items() if k.startswith("missing:"))
@@ -49,6 +52,14 @@ def consistency_warnings(issues):
     warnings = []
     for key in ("replacement", "fallback"):
         drafts = [i[key] for i in issues]
+        numbers = {}
+        for index, draft in enumerate(drafts, 1):
+            heading = re.match(r"^\s*(?:Section\s+)?(\d+(?:\.\d+)*)\s*[.:]\s*", draft, re.I)
+            if heading:
+                numbers.setdefault(heading.group(1), []).append(index)
+        for number, indices in numbers.items():
+            if len(indices) > 1:
+                warnings.append(key + ": duplicate proposed section " + number + " in recommendations " + ", ".join(map(str, indices)) + "; reconcile before assembly.")
         combined = "\n".join(drafts)
         if re.search(r"subject to (?:the )?limitation of liability", combined, re.I) and not any(re.search(r"aggregate liability.{0,100}(?:shall not exceed|limited to)", d, re.I) for d in drafts):
             warnings.append(key + ": confirm the referenced liability cap exists in the final contract.")
