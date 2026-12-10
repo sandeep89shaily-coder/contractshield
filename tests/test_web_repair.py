@@ -64,3 +64,14 @@ def test_no_paid_call_for_withheld_clause():
         raise AssertionError("Unexpected call")
     result=repair_recommendations("sample","Ontario","Employee",items,{"warnings":[]},forbidden,"Employment Agreement")
     assert result["status"]=="not_needed"
+
+
+def test_privacy_held_commentary_not_resent_for_repair():
+    items = [issue()]
+    audit = {"status":"completed","warnings":[{"issue_index":0,"concern":"Manual review","local_privacy_hold":True}]}
+    def forbidden(*args):
+        raise AssertionError("Unexpected external call")
+    outcome = repair_recommendations("sample","Ontario","Supplier",items,audit,forbidden,"Supply Agreement")
+    assert outcome["status"] == "requires_manual_privacy_review"
+    apply_release_gate(items,"Supply Agreement",audit,outcome)
+    assert items[0]["release_status"] == "requires_review"
