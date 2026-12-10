@@ -19,32 +19,39 @@ st.markdown("""<style>
 st.title("ContractShield")
 st.caption("Review. Understand. Negotiate.")
 
-password = os.environ.get("CONTRACTSHIELD_PREVIEW_PASSWORD", "")
-if not password:
-    st.error("Preview is not configured.")
-    st.stop()
-if st.session_state.get("preview_authorized") and not ACCESS.valid_session(st.session_state.get("auth_issued"),st.session_state.get("auth_touched")):
-    st.session_state.clear()
-    st.warning("Preview session expired. Sign in again.")
-if not st.session_state.get("preview_authorized"):
-    supplied = st.text_input("Preview access password", type="password")
-    if st.button("Unlock preview"):
-        decision=ACCESS.login(supplied,password)
-        if decision=="authorized":
-            st.session_state["preview_authorized"] = True
-            st.session_state["auth_issued"] = st.session_state["auth_touched"] = monotonic()
-            st.rerun()
-        elif decision=="throttled":
-            st.error("Too many failed attempts. Try again after the five-minute window.")
-        else:
-            st.error("Access denied.")
-    st.stop()
+local_no_password = os.environ.get("CONTRACTSHIELD_LOCAL_NO_PASSWORD", "") == "1"
+if local_no_password:
+    st.sidebar.warning("Password-free local testing only. Do not expose this port through a tunnel or proxy without an independently configured access gateway.")
+    if st.sidebar.button("Clear session"):
+        st.session_state.clear()
+        st.rerun()
+else:
+    password = os.environ.get("CONTRACTSHIELD_PREVIEW_PASSWORD", "")
+    if not password:
+        st.error("Preview is not configured.")
+        st.stop()
+    if st.session_state.get("preview_authorized") and not ACCESS.valid_session(st.session_state.get("auth_issued"),st.session_state.get("auth_touched")):
+        st.session_state.clear()
+        st.warning("Preview session expired. Sign in again.")
+    if not st.session_state.get("preview_authorized"):
+        supplied = st.text_input("Preview access password", type="password")
+        if st.button("Unlock preview"):
+            decision=ACCESS.login(supplied,password)
+            if decision=="authorized":
+                st.session_state["preview_authorized"] = True
+                st.session_state["auth_issued"] = st.session_state["auth_touched"] = monotonic()
+                st.rerun()
+            elif decision=="throttled":
+                st.error("Too many failed attempts. Try again after the five-minute window.")
+            else:
+                st.error("Access denied.")
+        st.stop()
 
-st.session_state["auth_touched"]=monotonic()
-st.sidebar.caption("Restricted preview: 30-minute idle timeout; 4-hour maximum session. Shared request limit applies.")
-if st.sidebar.button("Sign out"):
-    st.session_state.clear()
-    st.rerun()
+    st.session_state["auth_touched"]=monotonic()
+    st.sidebar.caption("Restricted preview: 30-minute idle timeout; 4-hour maximum session. Shared request limit applies.")
+    if st.sidebar.button("Sign out"):
+        st.session_state.clear()
+        st.rerun()
 
 st.warning("Restricted testing only. Use synthetic or public nonconfidential contracts. Text is transmitted to DeepSeek for analysis; processing location, retention and data use have not been validated for confidential work.")
 if not st.checkbox("I confirm that my sample contains no confidential or personal information.", key="preview_consent"):
