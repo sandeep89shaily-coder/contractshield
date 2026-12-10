@@ -1,3 +1,4 @@
+param([switch]$PasswordFreeLocal)
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 docker info --format '{{.ServerVersion}}' | Out-Null
@@ -25,7 +26,9 @@ if (!(Test-Path $secretFile)) {
     }
 }
 $env:CONTRACTSHIELD_ENV_FILE = $secretFile
-docker compose -f compose.web.yml up -d --build
+$env:CONTRACTSHIELD_LOCAL_NO_PASSWORD = if ($PasswordFreeLocal) { "1" } else { "0" }
+if ($PasswordFreeLocal) { Write-Warning "Local testing only. Do not connect a public tunnel without an independent access gateway." }
+docker compose -p contractshield-web -f compose.web.yml up -d --build
 if ($LASTEXITCODE -ne 0) { throw "Container startup failed." }
 Write-Host "Local preview: http://127.0.0.1:8501"
 Write-Host "Only use nonconfidential synthetic or public samples."
