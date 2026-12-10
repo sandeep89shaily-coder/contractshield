@@ -131,7 +131,9 @@ if result:
     except Exception:
         st.warning("PDF export is unavailable for this review. Your findings remain below.")
     a,b,c=st.columns(3)
-    a.metric("Risk screening indicator",f"{result['risk_indicator']}/100")
+    a.metric("Selected-party risk indicator",f"{result['risk_indicator']}/100")
+    if "general_risk_indicator" in result:
+        st.caption(f"General contract imbalance / risk indicator: {result['general_risk_indicator']}/100. AI screening, not a probability.")
     b.metric("Recommendations",len(result["issues"]))
     c.metric("Essential changes",sum(i["priority"]=="essential" for i in result["issues"]))
     st.caption(result.get("risk_band",""))
@@ -149,6 +151,7 @@ if result:
         st.divider()
         st.subheader(str(index)+". "+item["title"])
         st.caption(f"{item['risk'].upper()} risk | {item['priority'].upper()} priority")
+        st.caption("Selected-party impact: " + item.get("party_impact", "unknown") + " — " + item.get("party_impact_reason", "Not established."))
         for title, key in [("Original clause", "quote"), ("Risk explanation", "explanation"), ("Recommended replacement", "replacement"), ("Why this helps", "rationale"), ("Compromise wording", "fallback")]:
             st.markdown("**" + title + "**")
             st.text(item[key] or "Proposed addition (no original clause)")
@@ -175,7 +178,7 @@ if result:
         for warning in audit["warnings"]:
             st.warning("Recommendation " + str(warning["issue_index"] + 1) + ": " + warning["concern"])
     elif audit.get("status") == "unavailable":
-        st.warning("Second-pass critique unavailable. Recommendations have not received this additional check.")
+        st.warning("Second-pass critique unavailable. Recommendations have not received this additional check. Diagnostic: " + audit.get("reason", "unknown").replace("_", " "))
     st.subheader("Relevant drafting references")
     from web_authorities import verification_label
     for ref in result.get("drafting_references", []):
@@ -312,6 +315,8 @@ if result:
     for row in position["statutory_review"]:
         st.warning("Statutory review required: " + row["issue"])
     st.caption("Flagged, repaired or withheld drafts are excluded from this negotiation view.")
+    if not any(position[group] for group in ("must_change", "strongly_prefer", "can_accept")):
+        st.info("No wording cleared the draft release gate. Review the issue list above for discussion topics; do not treat proposed clauses as approved.")
     email = negotiation_email(result)
     if email:
         with st.expander("Draft negotiation email"):
