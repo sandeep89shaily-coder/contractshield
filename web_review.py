@@ -163,7 +163,20 @@ def audit_recommendations(text, province, role, issues, caller):
                    "(nonempty string). Do not rewrite clauses or invent citations. "
                    "An empty array means no concerns found in this limited pass, not approval.")
     # Retain all clauses for cross-clause checks, but omit derived metadata.
-    compact = [{k: item[k] for k in ("title", "quote", "replacement", "fallback", "rationale", "party_impact", "party_impact_reason") if k in item} for item in issues]
+    from pipeda_compliance import detect_personal_information
+    compact = []
+    local_warnings = []
+    for index, item in enumerate(issues):
+        row = {k: item[k] for k in ("title", "quote", "replacement", "fallback", "rationale", "party_impact", "party_impact_reason") if k in item}
+        # Only omit flagged AI-generated commentary, never alter the source or draft clauses.
+        omitted = []
+        for field in ("rationale", "party_impact_reason"):
+            if row.get(field) and detect_personal_information(row[field]):
+                row.pop(field)
+                omitted.append(field)
+        if omitted:
+            local_warnings.append({"issue_index": index, "concern": "Privacy screening omitted generated commentary from critique (" + ", ".join(omitted) + "); review it manually.", "local_privacy_hold": True})
+        compact.append(row)
     payload = json.dumps({"contract": text, "province": province, "role": role,
                           "issues": compact}, ensure_ascii=False)
     import logging
@@ -177,7 +190,7 @@ def audit_recommendations(text, province, role, issues, caller):
             status = getattr(exc, "status_code", None)
             logger.warning("Critique request failed: type=%s status=%s", type(exc).__name__, status if isinstance(status, int) else None)
             reason = "privacy_guard" if isinstance(exc, ValueError) and str(exc) == "Potential personal information detected in AI payload." else "provider_or_guard_failure"
-            return {"status": "unavailable", "warnings": [], "reason": reason}
+            return {"status": "unavailable", "warnings": local_warnings, "reason": reason}
         try:
             if not isinstance(raw, str):
                 raise ValueError("Invalid audit")
@@ -193,7 +206,7 @@ def audit_recommendations(text, province, role, issues, caller):
                         or not isinstance(item.get("concern"), str) or not item["concern"].strip()):
                     raise ValueError("Invalid audit warning")
                 warnings.append({"issue_index": item["issue_index"], "concern": item["concern"]})
-            return {"status": "completed", "warnings": warnings}
+            return {"status": "completed", "warnings": local_warnings + warnings}
         except (ValueError, TypeError):
             logger.warning("Critique response failed schema validation: attempt=%s", attempt + 1)
-    return {"status": "unavailable", "warnings": [], "reason": "invalid_response"}
+    return {"status": "unavailable", "warnings": local_warnings, "reason": "invalid_response"}
