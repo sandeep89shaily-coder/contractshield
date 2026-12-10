@@ -25,7 +25,7 @@ def test_dashboard_navigation(monkeypatch):
     assert not app.radio
     assert any(h.value == "Upload your contract" for h in app.header)
     assert any(h.value == "Additional tools" for h in app.header)
-    assert [t.label for t in app.tabs] == ["Compare contracts", "Draft agreement", "Privacy and OCR"]
+    assert {"Compare versions", "Generate preliminary draft", "Prepare redacted preview"} <= {b.label for b in app.button}
     assert next(b for b in app.button if b.label == "Analyze my contract").disabled
     next(b for b in app.button if b.label=="Sign out").click().run()
     assert not app.exception
