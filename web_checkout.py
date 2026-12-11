@@ -56,7 +56,7 @@ class SandboxCheckout:
         with urlopen(req, timeout=20) as response:
             return json.load(response)
 
-    def create(self, fingerprint):
+    def create(self, fingerprint=None):
         price = self.api("prices/" + PRICE_ID)
         if not (price.get("id") == PRICE_ID and price.get("active") is True
                 and price.get("livemode") is False and price.get("type") == "one_time"
@@ -78,7 +78,7 @@ class SandboxCheckout:
             raise ValueError("Invalid sandbox checkout response.")
         with closing(self._connect()) as con, con:
             con.execute("INSERT INTO sandbox_orders VALUES (?, ?, ?, 'pending')",
-                        (token_hash, _binding(token, fingerprint), session_id))
+                        (token_hash, _binding(token, fingerprint) if fingerprint is not None else 'unbound', session_id))
         return token, url
 
     @staticmethod
@@ -96,7 +96,7 @@ class SandboxCheckout:
 
     def status(self, token, fingerprint=None):
         binding, sid, state = self._lookup(token)
-        if fingerprint is not None and not hmac.compare_digest(binding, _binding(token, fingerprint)):
+        if fingerprint is not None and binding != 'unbound' and not hmac.compare_digest(binding, _binding(token, fingerprint)):
             return "different_contract", None
         if state != "pending":
             return state, None
@@ -121,11 +121,12 @@ class SandboxCheckout:
         return "paid", None
 
     def claim(self, token, fingerprint):
-        if self.status(token, fingerprint)[0] != "paid":
+        if fingerprint is None or self.status(token, fingerprint)[0] != "paid":
             return False
         with closing(self._connect()) as con, con:
-            result = con.execute("UPDATE sandbox_orders SET state='running' WHERE token_hash=? AND binding=? AND state='pending'",
-                                 (_digest(token), _binding(token, fingerprint)))
+            bound = _binding(token, fingerprint)
+            result = con.execute("UPDATE sandbox_orders SET state='running', binding=? WHERE token_hash=? AND (binding=? OR binding='unbound') AND state='pending'",
+                                 (bound, _digest(token), bound))
             return result.rowcount == 1
 
     def finish(self, token):
