@@ -42,3 +42,22 @@ def test_executive_summary_matrix_and_diagnostics():
     assert "Risk matrix & negotiation checklist" in second and "CAD $48,000" in second
     assert "Correction diagnostic: invalid response" in full
     assert "Maintain insurance." in full
+
+
+def test_summary_pages_do_not_orphan_negotiation_questions():
+    result = {"risk_indicator":66,"risk_band":"High","disclaimer":"Human review required.",
+              "summary":"Synthetic commercial agreement.","rule_findings":[],
+              "questions":["What insurance limits and additional-insured requirements are commercially appropriate?"]*4,
+              "issues":[{"title":f"Missing service standards and contractual protection for the parties {i}",
+                         "risk":"high","priority":"essential","quote":"","explanation":"Review terms.",
+                         "replacement":"Agree terms.","rationale":"Clarify terms.","fallback":"Discuss terms.",
+                         "party_impact":"direct","release_status":"requires_review"} for i in range(12)],
+              "second_pass":{"status":"unavailable","warnings":[]},
+              "repair":{"status":"not_needed"}}
+    with pdfplumber.open(io.BytesIO(make_pdf(result))) as pdf:
+        first = pdf.pages[0].extract_text()
+        second = pdf.pages[1].extract_text()
+        full = "\n".join(p.extract_text() or "" for p in pdf.pages)
+    assert "not attempted because critique unavailable" in first
+    assert "Questions to take into negotiation" not in second
+    assert "Questions to take into negotiation" in full
