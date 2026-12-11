@@ -1,5 +1,6 @@
 """Browser-only restricted ContractShield preview."""
 import hashlib
+import json
 import os
 from time import monotonic
 from web_access import ACCESS
@@ -9,7 +10,9 @@ st.set_page_config(page_title="ContractShield Web", page_icon="⚖️", layout="
 st.markdown("""<style>
 .block-container {max-width: 1280px; padding-top: 2rem; padding-bottom: 3rem;}
 [data-testid="stMetric"] {border: 1px solid rgba(128,128,128,.25); border-radius: 12px; padding: 1rem;}
-[data-testid="stSidebar"] [role="radiogroup"] {gap: .35rem;}
+[data-testid="stFileUploader"] {border-radius: 12px;}
+[data-testid="stMetricValue"] {font-weight: 650;}
+[data-testid="stHeadingWithActionElements"] h2 {letter-spacing: -.02em;}
 [data-testid="stText"] {white-space: pre-wrap; overflow-wrap: anywhere;}
 @media (max-width: 640px) {
 .block-container {padding-left: 1rem; padding-right: 1rem; padding-top: 1rem;}
@@ -17,34 +20,41 @@ st.markdown("""<style>
 }
 </style>""",unsafe_allow_html=True)
 st.title("ContractShield")
-st.caption("Review. Understand. Negotiate.")
+st.caption("Review. Understand. Negotiate. | Ontario-first contract screening")
 
-password = os.environ.get("CONTRACTSHIELD_PREVIEW_PASSWORD", "")
-if not password:
-    st.error("Preview is not configured.")
-    st.stop()
-if st.session_state.get("preview_authorized") and not ACCESS.valid_session(st.session_state.get("auth_issued"),st.session_state.get("auth_touched")):
-    st.session_state.clear()
-    st.warning("Preview session expired. Sign in again.")
-if not st.session_state.get("preview_authorized"):
-    supplied = st.text_input("Preview access password", type="password")
-    if st.button("Unlock preview"):
-        decision=ACCESS.login(supplied,password)
-        if decision=="authorized":
-            st.session_state["preview_authorized"] = True
-            st.session_state["auth_issued"] = st.session_state["auth_touched"] = monotonic()
-            st.rerun()
-        elif decision=="throttled":
-            st.error("Too many failed attempts. Try again after the five-minute window.")
-        else:
-            st.error("Access denied.")
-    st.stop()
+local_no_password = os.environ.get("CONTRACTSHIELD_LOCAL_NO_PASSWORD", "") == "1"
+if local_no_password:
+    st.sidebar.warning("Password-free local testing only. Do not expose this port through a tunnel or proxy without an independently configured access gateway.")
+    if st.sidebar.button("Clear session"):
+        st.session_state.clear()
+        st.rerun()
+else:
+    password = os.environ.get("CONTRACTSHIELD_PREVIEW_PASSWORD", "")
+    if not password:
+        st.error("Preview is not configured.")
+        st.stop()
+    if st.session_state.get("preview_authorized") and not ACCESS.valid_session(st.session_state.get("auth_issued"),st.session_state.get("auth_touched")):
+        st.session_state.clear()
+        st.warning("Preview session expired. Sign in again.")
+    if not st.session_state.get("preview_authorized"):
+        supplied = st.text_input("Preview access password", type="password")
+        if st.button("Unlock preview"):
+            decision=ACCESS.login(supplied,password)
+            if decision=="authorized":
+                st.session_state["preview_authorized"] = True
+                st.session_state["auth_issued"] = st.session_state["auth_touched"] = monotonic()
+                st.rerun()
+            elif decision=="throttled":
+                st.error("Too many failed attempts. Try again after the five-minute window.")
+            else:
+                st.error("Access denied.")
+        st.stop()
 
-st.session_state["auth_touched"]=monotonic()
-st.sidebar.caption("Restricted preview: 30-minute idle timeout; 4-hour maximum session. Shared request limit applies.")
-if st.sidebar.button("Sign out"):
-    st.session_state.clear()
-    st.rerun()
+    st.session_state["auth_touched"]=monotonic()
+    st.sidebar.caption("Restricted preview: 30-minute idle timeout; 4-hour maximum session. Shared request limit applies.")
+    if st.sidebar.button("Sign out"):
+        st.session_state.clear()
+        st.rerun()
 
 st.warning("Restricted testing only. Use synthetic or public nonconfidential contracts. Text is transmitted to DeepSeek for analysis; processing location, retention and data use have not been validated for confidential work.")
 if not st.checkbox("I confirm that my sample contains no confidential or personal information.", key="preview_consent"):
@@ -61,42 +71,138 @@ if not os.environ.get("DEEPSEEK_API_KEY"):
     st.error("Analysis service is not configured.")
     st.stop()
 
-workspace=st.sidebar.radio("Workspace",["Dashboard","Review Contract","Deadlines and Obligations","Both Parties","Ask Your Contract","Financial Intelligence","Negotiation Centre","Compare Contracts","Draft Agreement","Privacy Centre","Export Centre"])
-with st.sidebar:
-    st.markdown("### Active contract")
-    uploaded = st.file_uploader("Upload your contract", type=["pdf", "docx", "txt"])
-    role = st.selectbox("Which party are you?", ["", "Buyer / customer", "Seller / supplier", "Employee", "Employer", "Tenant", "Landlord", "Other"])
-    if role == "Other":
-        role = st.text_input("Your role in this contract", max_chars=100)
-    province = st.selectbox("Governing province", ["Ontario"])
-    from core_service import TYPE_SIGNALS
-    contract_type = st.selectbox("Contract type", ["Automatic detection"] + sorted(TYPE_SIGNALS))
-    selected_type = "" if contract_type == "Automatic detection" else contract_type
-    st.caption("Preview: readable text documents only; 10 MB, 60 PDF pages, 60,000 characters. No confidential documents.")
+payment_mode = os.environ.get("CONTRACTSHIELD_STRIPE_SANDBOX", "0")
+if payment_mode not in ("0", "1"):
+    st.error("Payment mode is not configured.")
+    st.stop()
+sandbox_payment = payment_mode == "1"
+checkout = None
+if sandbox_payment:
+    from web_checkout import SandboxCheckout
+    try:
+        checkout = SandboxCheckout()
+    except Exception:
+        st.error("Stripe sandbox is not configured. Contact the preview administrator.")
+        st.stop()
+    st.info("Stripe sandbox only: CA$4.99 simulated payment for one review. No real money is charged. Use synthetic samples only.")
+    incoming_order = st.query_params.get("review_order")
+    if incoming_order:
+        if incoming_order != st.session_state.get("review_order"):
+            for key in ("web_result", "review_fingerprint", "saved_answer", "saved_redline"):
+                st.session_state.pop(key, None)
+        st.session_state["review_order"] = incoming_order
+    order = st.session_state.get("review_order")
+    order_status = "new"
+    payment_url = None
+    if order:
+        try:
+            order_status, payment_url = checkout.status(order)
+        except Exception:
+            st.error("Payment could not be verified. Do not pay again; contact the preview administrator.")
+            st.stop()
+    # The paid workspace is not rendered until Stripe verifies the order.
+    # A consumed order can display its existing in-memory result, never run a second review.
+    if order_status != "paid" and not (order_status == "consumed" and st.session_state.get("web_result")):
+        st.header("Complete Contract Review")
+        st.markdown("### CA$4.99 per review")
+        st.caption("Sandbox preview — no real charges. One successful review, including a PDF report.")
+        if order_status == "new":
+            if st.button("Create CA$4.99 test checkout", type="primary", use_container_width=True):
+                try:
+                    ACCESS.reserve_request()
+                    token, _url = checkout.create()
+                    st.session_state["review_order"] = token
+                    st.query_params["review_order"] = token
+                    st.rerun()
+                except Exception:
+                    st.error("Checkout could not be created. Contact the preview administrator.")
+        elif order_status == "unpaid":
+            st.info("Complete your test payment to unlock the review workspace.")
+            if payment_url:
+                st.link_button("Continue to Stripe Checkout", payment_url, type="primary", use_container_width=True)
+            if st.button("Check payment status"):
+                st.rerun()
+        elif order_status in ("expired", "consumed"):
+            st.info("This checkout is " + order_status + ". Completed reports are not recovered across browser sessions in this sandbox.")
+            if st.button("Start a new test checkout"):
+                st.session_state.pop("review_order", None)
+                if "review_order" in st.query_params:
+                    del st.query_params["review_order"]
+                st.rerun()
+        else:
+            st.warning("Review in progress or interrupted. Do not pay again; contact the preview administrator.")
+        st.link_button("Return to ContractShield website", "https://contractshield.ca/")
+        st.stop()
+    if order_status == "paid":
+        st.success("Test payment verified. Your contract review is unlocked.")
 
-fingerprint = (hashlib.sha256(uploaded.getvalue()).hexdigest(), uploaded.name, role, province, selected_type) if uploaded else None
+st.header("Upload your contract")
+with st.container(border=True):
+    st.caption("Step 1 · Select a readable sample agreement, then tell us which party you represent.")
+    uploaded = st.file_uploader("Contract file", type=["pdf", "docx", "txt"], key="active_contract")
+    left, right = st.columns(2)
+    with left:
+        role = st.selectbox("Which party are you?", ["", "Buyer / customer", "Seller / supplier", "Employee", "Employer", "Tenant", "Landlord", "Other"])
+        if role == "Other":
+            role = st.text_input("Your role in this contract", max_chars=100)
+    with right:
+        province = st.selectbox("Governing province", ["Ontario"])
+        from core_service import TYPE_SIGNALS
+        contract_type = st.selectbox("Contract type", ["Automatic detection"] + sorted(TYPE_SIGNALS))
+    selected_type = "" if contract_type == "Automatic detection" else contract_type
+    st.caption("PDF, DOCX or TXT · 10 MB · 60 PDF pages · 60,000 characters · Nonconfidential samples only.")
+    fingerprint = (hashlib.sha256(uploaded.getvalue()).hexdigest(), uploaded.name, role, province, selected_type) if uploaded else None
+    valid_input = bool(uploaded and role.strip())
+    order = st.session_state.get("review_order")
+    paid = False
+    if sandbox_payment and order_status == "paid" and valid_input:
+        try:
+            paid = checkout.status(order, fingerprint)[0] == "paid"
+            if not paid:
+                st.warning("This order is bound to another review. Restore its original file and review settings.")
+        except Exception:
+            st.warning("Unable to verify payment. Do not pay again.")
+    analyze_clicked = st.button("Analyze my contract", type="primary", use_container_width=True,
+                                disabled=not valid_input or (sandbox_payment and not paid))
+
 if st.session_state.get("review_fingerprint") != fingerprint:
     for key in ("web_result","saved_answer","saved_redline"):
         st.session_state.pop(key,None)
 
-if st.sidebar.button("Analyze my contract", type="primary"):
+if analyze_clicked:
     for key in ("web_result","saved_answer","saved_redline"):
         st.session_state.pop(key,None)
     if not uploaded or not role.strip():
         st.error("Provide a contract and select your role.")
     else:
+        claimed = False
+        finished = False
         try:
             with st.spinner("Reviewing contract and drafting recommendations..."):
                 text = read_document(uploaded.name, uploaded.getvalue())
+                if sandbox_payment:
+                    if not order or not checkout.claim(order, fingerprint):
+                        raise ValueError("A verified unused test payment is required.")
+                    claimed = True
                 client = build_client(PROVIDER_DEEPSEEK).with_options(max_retries=0,timeout=180.0)
                 model = os.environ.get("DEEPSEEK_MODEL", DEEPSEEK_MODELS["DeepSeek Flash"][PROVIDER_DEEPSEEK])
                 if model not in {v[PROVIDER_DEEPSEEK] for v in DEEPSEEK_MODELS.values()}:
                     raise ValueError("Unsupported configured model.")
                 def caller(system, user, max_tokens):
                     return complete_review(client, model, system, user, max_tokens, before_request=ACCESS.reserve_request)
-                st.session_state["web_result"] = review(text, province, role, guarded_caller(caller), selected_type)
+                completed_review = review(text, province, role, guarded_caller(caller), selected_type)
+                if claimed:
+                    # Consume before displaying; an interrupted finalization fails closed.
+                    finished = True
+                    checkout.finish(order)
+                st.session_state["web_result"] = completed_review
                 st.session_state["review_fingerprint"] = fingerprint
         except Exception as exc:
+            if claimed and not finished:
+                try:
+                    checkout.release_failed(order)
+                except Exception:
+                    st.warning("Unable to release the test payment claim. Contact the preview administrator.")
             import logging
             status = getattr(exc, "status_code", None)
             logging.getLogger("contractshield.web").warning("Review failed: type=%s status=%s", type(exc).__name__, status)
@@ -106,17 +212,20 @@ if st.sidebar.button("Analyze my contract", type="primary"):
 
 result = st.session_state.get("web_result")
 context = result.get("review_context", {}) if result else {}
-st.header(workspace)
-if not result and workspace in ("Dashboard","Review Contract","Deadlines and Obligations","Both Parties","Ask Your Contract","Financial Intelligence","Negotiation Centre","Export Centre"):
-    st.info("Upload a nonconfidential sample in the sidebar and analyze it to begin.")
-    if workspace=="Dashboard":
-        st.subheader("Start your first review")
-        for step in ("1. Upload a readable sample agreement.","2. Select your party and contract type.","3. Analyze, review the findings and export proposed amendments."):
-            st.text(step)
-        st.caption("You can also use Compare Contracts, Draft Agreement and Privacy Centre without an active review.")
-if result and workspace == "Dashboard":
+if not result:
+    st.info("Your full review will appear here after analysis: risks, suggested amendments, obligations, financial implications and negotiation priorities.")
+if result:
+    st.header("Your contract review")
+    st.caption("Step 2 · Explore all findings below. No need to run a new analysis for each section.")
+    from web_report import make_pdf
+    try:
+        st.download_button("Download complete PDF report", make_pdf(result), "contract-review.pdf", "application/pdf", type="primary")
+    except Exception:
+        st.warning("PDF export is unavailable for this review. Your findings remain below.")
     a,b,c=st.columns(3)
-    a.metric("Risk screening indicator",f"{result['risk_indicator']}/100")
+    a.metric("Selected-party risk indicator",f"{result['risk_indicator']}/100")
+    if "general_risk_indicator" in result:
+        st.caption(f"General contract imbalance / risk indicator: {result['general_risk_indicator']}/100. AI screening, not a probability.")
     b.metric("Recommendations",len(result["issues"]))
     c.metric("Essential changes",sum(i["priority"]=="essential" for i in result["issues"]))
     st.caption(result.get("risk_band",""))
@@ -124,7 +233,9 @@ if result and workspace == "Dashboard":
     st.subheader("Contract summary")
     st.text(result["summary"])
     st.info(result["disclaimer"])
-if result and workspace == "Review Contract":
+if result:
+    st.divider()
+    st.header("Risks and suggested amendments")
     risk_filter=st.selectbox("Filter recommendations",["All risks","High","Moderate","Low"])
     for index,item in enumerate(result["issues"],1):
         if risk_filter!="All risks" and item["risk"].casefold()!=risk_filter.casefold():
@@ -132,6 +243,7 @@ if result and workspace == "Review Contract":
         st.divider()
         st.subheader(str(index)+". "+item["title"])
         st.caption(f"{item['risk'].upper()} risk | {item['priority'].upper()} priority")
+        st.caption("Selected-party impact: " + item.get("party_impact", "unknown") + " — " + item.get("party_impact_reason", "Not established."))
         for title, key in [("Original clause", "quote"), ("Risk explanation", "explanation"), ("Recommended replacement", "replacement"), ("Why this helps", "rationale"), ("Compromise wording", "fallback")]:
             st.markdown("**" + title + "**")
             st.text(item[key] or "Proposed addition (no original clause)")
@@ -151,6 +263,8 @@ if result and workspace == "Review Contract":
             st.text(finding["suggestion"])
     st.subheader("Drafting quality review")
     st.caption("Correction status: " + result.get("repair", {}).get("status", "not recorded"))
+    if result.get("repair", {}).get("reason"):
+        st.caption("Correction diagnostic: " + result["repair"]["reason"].replace("_", " "))
     audit = result.get("second_pass", {})
     if audit.get("status") == "completed":
         if not audit["warnings"]:
@@ -158,7 +272,7 @@ if result and workspace == "Review Contract":
         for warning in audit["warnings"]:
             st.warning("Recommendation " + str(warning["issue_index"] + 1) + ": " + warning["concern"])
     elif audit.get("status") == "unavailable":
-        st.warning("Second-pass critique unavailable. Recommendations have not received this additional check.")
+        st.warning("Second-pass critique unavailable. Recommendations have not received this additional check. Diagnostic: " + audit.get("reason", "unknown").replace("_", " "))
     st.subheader("Relevant drafting references")
     from web_authorities import verification_label
     for ref in result.get("drafting_references", []):
@@ -180,7 +294,9 @@ if result and workspace == "Review Contract":
     for question in result["questions"]:
         st.text(question)
     st.info(result["disclaimer"])
-if result and workspace == "Deadlines and Obligations":
+if result:
+    st.divider()
+    st.header("Deadlines and obligations")
     obligations=result.get("obligations",{})
     st.caption(obligations.get("note","Run a new review to extract obligation candidates."))
     if obligations.get("limited"):
@@ -192,7 +308,9 @@ if result and workspace == "Deadlines and Obligations":
                 st.text(timing["stated"]+" | "+timing["kind"].replace("_"," ")+( " | "+timing["date"] if timing["date"] else ""))
     if not obligations.get("items"):
         st.caption("No candidates displayed; this does not establish that deadlines or obligations are absent.")
-if result and workspace == "Both Parties":
+if result:
+    st.divider()
+    st.header("Both parties")
     from web_perspectives import dual_perspectives
     perspectives=dual_perspectives(result)
     st.caption(perspectives["note"])
@@ -208,7 +326,9 @@ if result and workspace == "Both Parties":
             st.text(row["discussion"])
     if not perspectives["items"]:
         st.caption("No supported discussion topics displayed.")
-if result and workspace == "Financial Intelligence":
+if result:
+    st.divider()
+    st.header("Financial intelligence")
     st.subheader("Financial terms to review")
     for signal in result.get("financial_signals", []):
         st.text(signal["evidence"])
@@ -263,7 +383,9 @@ if result and workspace == "Financial Intelligence":
         st.text(scenario["scenario"])
         st.text(scenario["action"])
         st.caption(scenario["note"])
-if result and workspace == "Negotiation Centre":
+if result:
+    st.divider()
+    st.header("Negotiation strategy")
     from web_negotiation import browser_position, negotiation_email
     position = browser_position(result)
     from web_negotiation import commercial_guidelines
@@ -287,12 +409,16 @@ if result and workspace == "Negotiation Centre":
     for row in position["statutory_review"]:
         st.warning("Statutory review required: " + row["issue"])
     st.caption("Flagged, repaired or withheld drafts are excluded from this negotiation view.")
+    if not any(position[group] for group in ("must_change", "strongly_prefer", "can_accept")):
+        st.info("No wording cleared the draft release gate. Review the issue list above for discussion topics; do not treat proposed clauses as approved.")
     email = negotiation_email(result)
     if email:
         with st.expander("Draft negotiation email"):
             st.text(email)
             st.download_button("Download email draft", email, "negotiation-draft.txt", "text/plain")
-if result and workspace == "Ask Your Contract":
+if result and not sandbox_payment:
+    st.divider()
+    st.header("Ask your contract")
     with st.expander("Ask about this contract"):
         st.caption("Synthetic or public samples only. Each question makes an additional paid AI request. Answers are interpretations, not legal clearance.")
         question = st.text_input("Question about the reviewed agreement", max_chars=500)
@@ -313,9 +439,9 @@ if result and workspace == "Ask Your Contract":
             st.text(saved[2]["answer"])
             for quote in saved[2]["evidence"]:
                 st.text("Source: "+quote)
-if result and workspace == "Export Centre":
-    from web_report import make_pdf
-    st.download_button("Download PDF report", make_pdf(result), "contract-review.pdf", "application/pdf")
+if result:
+    st.divider()
+    st.header("Additional exports")
     if uploaded:
         from web_redline import make_amendment_schedule
         try:
@@ -353,13 +479,16 @@ if result and workspace == "Export Centre":
                     st.download_button("Download review-only redlined copy",redline,"review-only-redline.docx","application/vnd.openxmlformats-officedocument.wordprocessingml.document")
                 else:
                     st.caption("No amendments met the exact-match criteria.")
-    import json
     st.download_button("Download review (JSON)", json.dumps(result, ensure_ascii=False, indent=2), "contract-review.json", "application/json")
     if st.button("Clear review"):
         for key in ("web_result","saved_answer","saved_redline"):
             st.session_state.pop(key,None)
         st.rerun()
-if workspace == "Compare Contracts":
+st.divider()
+st.header("Additional tools")
+st.caption("Optional tools that do not require a new review unless noted.")
+compare_tab, draft_tab, privacy_tab = st.tabs(["Compare contracts", "Draft agreement", "Privacy and OCR"])
+with compare_tab:
     with st.expander("Compare two contract versions locally"):
         st.caption("Text differences only. No AI call and no conclusion about acceptance or legal effect.")
         original = st.file_uploader("Original version", type=["pdf","docx","txt"], key="compare_original")
@@ -405,7 +534,6 @@ if workspace == "Compare Contracts":
                 st.warning("Complete an original review and upload a revised agreement.")
             else:
                 try:
-                    import json
                     from web_revision_risk import revision_risk
                     report=revision_risk(read_document(uploaded.name,uploaded.getvalue()),read_document(revised_risk_file.name,revised_risk_file.getvalue()),result)
                     st.caption(report["note"])
@@ -448,36 +576,39 @@ if workspace == "Compare Contracts":
             except Exception:
                 st.warning("Provide two readable documents within preview limits.")
 
-if workspace == "Draft Agreement":
-    with st.expander("Draft a synthetic commercial agreement"):
-        from web_drafting import DRAFT_TYPES, generate_sample
-        st.caption("Sample drafting only. Up to two model completions plus provider retries; paid API usage. No real names or confidential deal information.")
-        draft_type=st.selectbox("Sample agreement type",DRAFT_TYPES)
-        draft_role=st.selectbox("Drafting perspective",["Seller / supplier","Buyer / customer"])
-        requirements=st.text_area("Synthetic requirements, one per line",max_chars=4000)
-        input_signature=(draft_type,draft_role,requirements)
-        if st.button("Generate preliminary draft"):
-            st.session_state.pop("saved_draft",None)
-            try:
-                client=build_client(PROVIDER_DEEPSEEK).with_options(max_retries=0,timeout=180.0)
-                model=DEEPSEEK_MODELS["DeepSeek Flash"][PROVIDER_DEEPSEEK]
-                draft=generate_sample(draft_type,draft_role,requirements,guarded_caller(lambda a,b,c:complete_review(client,model,a,b,c,before_request=ACCESS.reserve_request)))
-                st.session_state["saved_draft"]=(input_signature,draft)
-            except Exception:
-                st.warning("Sample draft unavailable within preview limits.")
-        saved=st.session_state.get("saved_draft")
-        if saved and saved[0]==input_signature:
-            draft=saved[1]
-            st.warning(draft["note"])
-            st.text(draft["text"])
-            for finding in draft["findings"]:
-                st.text(finding["issue"])
-            for conflict in draft["requirement_conflicts"]:
-                st.warning(conflict["requirement"]+": "+conflict["issue"])
-            st.download_button("Download preliminary sample","DRAFT — REQUIRES QUALIFIED REVIEW\n\n"+draft["text"],"sample-draft.txt","text/plain")
+with draft_tab:
+    if sandbox_payment:
+        st.caption("Separate AI drafting is disabled in the single-review payment sandbox.")
+    else:
+        with st.expander("Draft a synthetic commercial agreement"):
+            from web_drafting import DRAFT_TYPES, generate_sample
+            st.caption("Sample drafting only. Up to two model completions plus provider retries; paid API usage. No real names or confidential deal information.")
+            draft_type=st.selectbox("Sample agreement type",DRAFT_TYPES)
+            draft_role=st.selectbox("Drafting perspective",["Seller / supplier","Buyer / customer"])
+            requirements=st.text_area("Synthetic requirements, one per line",max_chars=4000)
+            input_signature=(draft_type,draft_role,requirements)
+            if st.button("Generate preliminary draft"):
+                st.session_state.pop("saved_draft",None)
+                try:
+                    client=build_client(PROVIDER_DEEPSEEK).with_options(max_retries=0,timeout=180.0)
+                    model=DEEPSEEK_MODELS["DeepSeek Flash"][PROVIDER_DEEPSEEK]
+                    draft=generate_sample(draft_type,draft_role,requirements,guarded_caller(lambda a,b,c:complete_review(client,model,a,b,c,before_request=ACCESS.reserve_request)))
+                    st.session_state["saved_draft"]=(input_signature,draft)
+                except Exception:
+                    st.warning("Sample draft unavailable within preview limits.")
+            saved=st.session_state.get("saved_draft")
+            if saved and saved[0]==input_signature:
+                draft=saved[1]
+                st.warning(draft["note"])
+                st.text(draft["text"])
+                for finding in draft["findings"]:
+                    st.text(finding["issue"])
+                for conflict in draft["requirement_conflicts"]:
+                    st.warning(conflict["requirement"]+": "+conflict["issue"])
+                st.download_button("Download preliminary sample","DRAFT — REQUIRES QUALIFIED REVIEW\n\n"+draft["text"],"sample-draft.txt","text/plain")
 
 
-if workspace == "Privacy Centre":
+with privacy_tab:
     with st.expander("Local OCR and redaction preview"):
         st.caption("Synthetic or public samples only. Scanned PDF extraction is local to the application host. No AI calls. Review all extracted text against the original; OCR may miss content.")
         privacy_file=st.file_uploader("Sample to prepare",type=["pdf","docx","txt"],key="privacy_preview")

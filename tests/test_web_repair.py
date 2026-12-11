@@ -64,3 +64,52 @@ def test_no_paid_call_for_withheld_clause():
         raise AssertionError("Unexpected call")
     result=repair_recommendations("sample","Ontario","Employee",items,{"warnings":[]},forbidden,"Employment Agreement")
     assert result["status"]=="not_needed"
+
+
+def test_privacy_held_commentary_not_resent_for_repair():
+    items = [issue()]
+    audit = {"status":"completed","warnings":[{"issue_index":0,"concern":"Manual review","local_privacy_hold":True}]}
+    def forbidden(*args):
+        raise AssertionError("Unexpected external call")
+    outcome = repair_recommendations("sample","Ontario","Supplier",items,audit,forbidden,"Supply Agreement")
+    assert outcome["status"] == "requires_manual_privacy_review"
+    apply_release_gate(items,"Supply Agreement",audit,outcome)
+    assert items[0]["release_status"] == "requires_review"
+
+
+def test_repair_fenced_json_and_bounded_schema_retry():
+    items = [issue()]
+    good = "```json\n" + json.dumps({"repairs":[repair_row()]}) + "\n```"
+    responses = iter(['{"repairs":[]}', good])
+    calls = []
+    def caller(system, payload, budget):
+        sent = json.loads(payload)
+        calls.append(sent)
+        assert sent["flagged_indices"] == [0]
+        assert sent["issues"][0]["issue_index"] == 0
+        return next(responses)
+    result = repair_recommendations("sample","Ontario","Supplier",items,
+        {"warnings":[{"issue_index":0,"concern":"Check cap"}]},caller,"Supply Agreement")
+    assert result["status"] == "revised_unverified"
+    assert len(calls) == 2
+    assert items[0]["replacement"] == repair_row()["replacement"]
+
+def test_repair_provider_failure_not_retried_and_atomic():
+    items = [issue()]
+    calls = []
+    def caller(*args):
+        calls.append(1)
+        raise ValueError("Potential personal information detected in AI payload.")
+    result = repair_recommendations("sample","Ontario","Supplier",items,
+        {"warnings":[{"issue_index":0,"concern":"Check cap"}]},caller,"Supply Agreement")
+    assert result["reason"] == "privacy_guard"
+    assert len(calls) == 1
+    assert items[0]["replacement"] == "Cap at fees."
+
+def test_repair_rejects_generated_personal_data():
+    items = [issue()]
+    row = dict(repair_row(), rationale="Contact jane@example.com.")
+    result = run(items,[row])
+    assert result["status"] == "requires_manual_privacy_review"
+    assert result["reason"] == "generated_privacy_hold"
+    assert items[0]["replacement"] == "Cap at fees."

@@ -52,3 +52,14 @@ def test_invalid_questions():
     d["questions"] = [42]
     with pytest.raises(ValueError):
         validate_response(json.dumps(d), TEXT)
+
+
+def test_validated_party_impact_and_reason():
+    d = valid()
+    d["issues"][0].update(party_impact="indirect", party_impact_reason="Supplier may dispute the provision.")
+    assert validate_response(json.dumps(d), TEXT)["issues"][0]["party_impact"] == "indirect"
+
+def test_invalid_party_impact_is_not_used_to_reduce_score():
+    d = valid()
+    d["issues"][0].update(party_impact="safe", party_impact_reason="No risk.")
+    assert "party_impact" not in validate_response(json.dumps(d), TEXT)["issues"][0]

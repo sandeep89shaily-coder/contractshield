@@ -1,3 +1,4 @@
+param([switch]$PasswordFreeLocal, [switch]$StripeSandbox)
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 docker info --format '{{.ServerVersion}}' | Out-Null
@@ -24,8 +25,30 @@ if (!(Test-Path $secretFile)) {
         Remove-Variable key,content,secure -ErrorAction SilentlyContinue
     }
 }
+if ($StripeSandbox) {
+    $existing = [IO.File]::ReadAllText($secretFile)
+    if ($existing -notmatch '(?m)^CONTRACTSHIELD_STRIPE_TEST_KEY=(?:sk_test_|rk_test_)[a-zA-Z0-9_]+\s*$') {
+        $secure = Read-Host "Enter Stripe SANDBOX secret key (sk_test_)" -AsSecureString
+        $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+        try {
+            $key = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr)
+            if ($key -notmatch '^(sk_test_|rk_test_)[a-zA-Z0-9_]+$') { throw "Use a sandbox key only." }
+            $existing = $existing -replace '(?m)^CONTRACTSHIELD_STRIPE_TEST_KEY=.*\r?\n?', ''
+            $existing = $existing.TrimEnd() + "`nCONTRACTSHIELD_STRIPE_TEST_KEY=$key`n"
+        } finally {
+            [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)
+            Remove-Variable key,secure -ErrorAction SilentlyContinue
+        }
+    }
+    $existing = $existing -replace '(?m)^CONTRACTSHIELD_STRIPE_SANDBOX=.*\r?\n?', ''
+    [IO.File]::WriteAllText($secretFile, ($existing.TrimEnd() + "`nCONTRACTSHIELD_STRIPE_SANDBOX=1`n"), (New-Object Text.UTF8Encoding($false)))
+    Remove-Variable existing -ErrorAction SilentlyContinue
+    Write-Host "Sandbox payment gate enabled. No live payments."
+}
 $env:CONTRACTSHIELD_ENV_FILE = $secretFile
-docker compose -f compose.web.yml up -d --build
+$env:CONTRACTSHIELD_LOCAL_NO_PASSWORD = if ($PasswordFreeLocal) { "1" } else { "0" }
+if ($PasswordFreeLocal) { Write-Warning "Local testing only. Do not connect a public tunnel without an independent access gateway." }
+docker compose -p contractshield-web -f compose.web.yml up -d --build
 if ($LASTEXITCODE -ne 0) { throw "Container startup failed." }
 Write-Host "Local preview: http://127.0.0.1:8501"
 Write-Host "Only use nonconfidential synthetic or public samples."

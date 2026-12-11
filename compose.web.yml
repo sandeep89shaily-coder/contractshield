@@ -7,6 +7,10 @@ services:
       - "127.0.0.1:8501:8501"
     env_file:
       - ${CONTRACTSHIELD_ENV_FILE:?Set an external preview env file}
+    environment:
+      CONTRACTSHIELD_LOCAL_NO_PASSWORD: ${CONTRACTSHIELD_LOCAL_NO_PASSWORD:-0}
+    volumes:
+      - contractshield-payment-data:/home/app/payment-data
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
@@ -15,3 +19,6 @@ services:
     pids_limit: 256
     mem_limit: 2g
     cpus: 2
+
+volumes:
+  contractshield-payment-data:

@@ -38,3 +38,17 @@ def test_cross_clause_reference():
 
 def test_no_arbitrary_saturation():
     assert risk_indicator([issue(quote=str(i), risk="low") for i in range(10)]) == 30
+
+
+def test_selected_party_scores_differ_for_same_clause():
+    direct = dict(issue(), party_impact="direct")
+    indirect = dict(issue(), party_impact="indirect")
+    other = dict(issue(), party_impact="counterparty")
+    assert risk_indicator([direct], party_specific=True) > risk_indicator([indirect], party_specific=True) > risk_indicator([other], party_specific=True)
+    assert risk_indicator([direct]) == risk_indicator([other])
+    assert risk_indicator([issue()], party_specific=True) == risk_indicator([direct], party_specific=True)
+    assert risk_indicator([other], [{"kind":"statutory","risk":"high"}], party_specific=True) >= 70
+
+def test_duplicate_proposed_section_numbers_are_flagged():
+    rows = [issue(replacement="7. Intellectual Property"), issue(replacement="7. Confidentiality")]
+    assert any("duplicate proposed section 7" in warning for warning in consistency_warnings(rows))

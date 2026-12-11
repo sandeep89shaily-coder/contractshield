@@ -1,7 +1,7 @@
 name: Web preview checks
 on:
   push:
-    branches: [v10-17-deepseek-web, web-enterprise-integration]
+    branches: [v10-17-deepseek-web, web-enterprise-integration, 'fix/**']
   pull_request:
     branches: [v10-17-deepseek-web, web-enterprise-integration]
 permissions:
@@ -16,9 +16,9 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install -r requirements-web.txt
-      - run: python -m py_compile web_app.py web_review.py web_report.py web_model.py web_quality.py web_context.py web_authorities.py web_repair.py run_web_benchmark.py ai_provider.py web_redline.py web_deal.py web_negotiation.py web_compare.py web_counteroffer.py web_consequences.py web_questions.py web_drafting.py web_bilingual.py web_privacy.py web_ocr.py web_docx_redline.py web_exposure.py web_security.py web_access.py web_obligations.py web_conflicts.py web_perspectives.py web_revision_risk.py
-      - run: python -m pyflakes web_app.py web_review.py web_report.py web_model.py web_quality.py web_context.py web_authorities.py web_repair.py run_web_benchmark.py ai_provider.py web_redline.py web_deal.py web_negotiation.py web_compare.py web_counteroffer.py web_consequences.py web_questions.py web_drafting.py web_bilingual.py web_privacy.py web_ocr.py web_docx_redline.py web_exposure.py web_security.py web_access.py web_obligations.py web_conflicts.py web_perspectives.py web_revision_risk.py
-      - run: python -m pytest -q tests/test_web_review.py tests/test_web_report.py tests/test_web_integration.py tests/test_web_model.py tests/test_web_quality.py tests/test_web_phase1.py tests/test_web_repair.py tests/test_web_enterprise_integration.py tests/test_web_dashboard.py
+      - run: python -m py_compile web_app.py web_review.py web_report.py web_model.py web_quality.py web_context.py web_authorities.py web_repair.py run_web_benchmark.py ai_provider.py web_redline.py web_deal.py web_negotiation.py web_compare.py web_counteroffer.py web_consequences.py web_questions.py web_drafting.py web_bilingual.py web_privacy.py web_ocr.py web_docx_redline.py web_exposure.py web_security.py web_access.py web_obligations.py web_conflicts.py web_perspectives.py web_revision_risk.py web_checkout.py
+      - run: python -m pyflakes web_app.py web_review.py web_report.py web_model.py web_quality.py web_context.py web_authorities.py web_repair.py run_web_benchmark.py ai_provider.py web_redline.py web_deal.py web_negotiation.py web_compare.py web_counteroffer.py web_consequences.py web_questions.py web_drafting.py web_bilingual.py web_privacy.py web_ocr.py web_docx_redline.py web_exposure.py web_security.py web_access.py web_obligations.py web_conflicts.py web_perspectives.py web_revision_risk.py web_checkout.py
+      - run: python -m pytest -q tests/test_web_review.py tests/test_web_report.py tests/test_web_integration.py tests/test_web_model.py tests/test_web_quality.py tests/test_web_phase1.py tests/test_web_repair.py tests/test_web_enterprise_integration.py tests/test_web_dashboard.py tests/test_web_checkout.py
 
   container-smoke:
     runs-on: ubuntu-latest
