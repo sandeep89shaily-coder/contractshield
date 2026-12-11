@@ -87,7 +87,54 @@ if sandbox_payment:
     st.info("Stripe sandbox only: CA$4.99 simulated payment for one review. No real money is charged. Use synthetic samples only.")
     incoming_order = st.query_params.get("review_order")
     if incoming_order:
+        if incoming_order != st.session_state.get("review_order"):
+            for key in ("web_result", "review_fingerprint", "saved_answer", "saved_redline"):
+                st.session_state.pop(key, None)
         st.session_state["review_order"] = incoming_order
+    order = st.session_state.get("review_order")
+    order_status = "new"
+    payment_url = None
+    if order:
+        try:
+            order_status, payment_url = checkout.status(order)
+        except Exception:
+            st.error("Payment could not be verified. Do not pay again; contact the preview administrator.")
+            st.stop()
+    # The paid workspace is not rendered until Stripe verifies the order.
+    # A consumed order can display its existing in-memory result, never run a second review.
+    if order_status != "paid" and not (order_status == "consumed" and st.session_state.get("web_result")):
+        st.header("Complete Contract Review")
+        st.markdown("### CA$4.99 per review")
+        st.caption("Sandbox preview — no real charges. One successful review, including a PDF report.")
+        if order_status == "new":
+            if st.button("Create CA$4.99 test checkout", type="primary", use_container_width=True):
+                try:
+                    ACCESS.reserve_request()
+                    token, _url = checkout.create()
+                    st.session_state["review_order"] = token
+                    st.query_params["review_order"] = token
+                    st.rerun()
+                except Exception:
+                    st.error("Checkout could not be created. Contact the preview administrator.")
+        elif order_status == "unpaid":
+            st.info("Complete your test payment to unlock the review workspace.")
+            if payment_url:
+                st.link_button("Continue to Stripe Checkout", payment_url, type="primary", use_container_width=True)
+            if st.button("Check payment status"):
+                st.rerun()
+        elif order_status in ("expired", "consumed"):
+            st.info("This checkout is " + order_status + ". Completed reports are not recovered across browser sessions in this sandbox.")
+            if st.button("Start a new test checkout"):
+                st.session_state.pop("review_order", None)
+                if "review_order" in st.query_params:
+                    del st.query_params["review_order"]
+                st.rerun()
+        else:
+            st.warning("Review in progress or interrupted. Do not pay again; contact the preview administrator.")
+        st.link_button("Return to ContractShield website", "https://contractshield.ca/")
+        st.stop()
+    if order_status == "paid":
+        st.success("Test payment verified. Your contract review is unlocked.")
 
 st.header("Upload your contract")
 with st.container(border=True):
@@ -108,42 +155,13 @@ with st.container(border=True):
     valid_input = bool(uploaded and role.strip())
     order = st.session_state.get("review_order")
     paid = False
-    if sandbox_payment:
-        if order:
-            try:
-                order_status, payment_url = checkout.status(order, fingerprint if valid_input else None)
-                if order_status == "paid":
-                    paid = valid_input
-                    st.success("Test payment verified. Upload the same file and select the original review options if needed.")
-                elif order_status == "unpaid":
-                    st.info("Test payment not completed.")
-                    if payment_url:
-                        st.link_button("Continue to Stripe Checkout", payment_url, type="primary")
-                elif order_status == "different_contract":
-                    st.warning("This checkout belongs to a different file or review configuration. Restore the original options.")
-                elif order_status in ("expired", "consumed"):
-                    st.caption("Previous checkout " + order_status + ".")
-                    if st.button("Start a new test checkout"):
-                        st.session_state.pop("review_order", None)
-                        if "review_order" in st.query_params:
-                            del st.query_params["review_order"]
-                        st.rerun()
-                elif order_status == "running":
-                    st.warning("Review already in progress or interrupted. Contact the preview administrator; do not pay again.")
-            except Exception:
-                st.warning("Payment could not be verified. Do not pay again. Check the sandbox configuration.")
-        elif st.button("Create CA$4.99 test checkout", type="primary", disabled=not valid_input):
-            try:
-                from pipeda_compliance import detect_personal_information
-                sample_text = read_document(uploaded.name, uploaded.getvalue())
-                if detect_personal_information(sample_text):
-                    raise ValueError("Sample requires redaction.")
-                token, _url = checkout.create(fingerprint)
-                st.session_state["review_order"] = token
-                st.query_params["review_order"] = token
-                st.rerun()
-            except Exception:
-                st.error("Checkout could not be created. Verify the sample and sandbox configuration.")
+    if sandbox_payment and order_status == "paid" and valid_input:
+        try:
+            paid = checkout.status(order, fingerprint)[0] == "paid"
+            if not paid:
+                st.warning("This order is bound to another review. Restore its original file and review settings.")
+        except Exception:
+            st.warning("Unable to verify payment. Do not pay again.")
     analyze_clicked = st.button("Analyze my contract", type="primary", use_container_width=True,
                                 disabled=not valid_input or (sandbox_payment and not paid))
 
