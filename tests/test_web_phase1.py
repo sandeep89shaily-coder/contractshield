@@ -114,3 +114,14 @@ def test_actual_signature_name_still_blocks_critique():
     result = audit_recommendations("Synthetic agreement", "Ontario", "Supplier", [item], guarded_caller(forbidden))
     assert result["status"] == "unavailable"
     assert result["reason"] == "privacy_guard"
+
+
+def test_generic_execution_phrase_followed_by_temporal_connector():
+    from web_security import guarded_caller
+    from pipeda_compliance import detect_personal_information
+    clause = "The parties shall attempt non-binding mediation with a mediator agreed by the parties before starting litigation."
+    assert not detect_personal_information(clause)
+    assert detect_personal_information("The agreement was signed by Jane Smith before starting litigation.")
+    item = {"title":"Dispute resolution","quote":"","replacement":clause,"fallback":"Negotiate first.","rationale":"Resolve disputes."}
+    result = audit_recommendations("Synthetic agreement","Ontario","Buyer",[item],guarded_caller(lambda *args: '{"warnings":[]}'))
+    assert result["status"] == "completed"
