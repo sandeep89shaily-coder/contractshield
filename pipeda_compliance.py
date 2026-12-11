@@ -123,8 +123,9 @@ PI_PATTERNS = {
         "regex":    (
             r'(?:signed|executed|agreed|witnessed)\s+by[:\s]+'
             # Generic execution language is not a named signatory. Keep the
-            # exclusion narrow: complete phrases followed by punctuation/end.
-            r'(?!(?:both|the)\s+parties(?=\s*(?:[.,;!?)]|$)))'
+            # exclusion narrow: generic parties followed by punctuation or an
+            # ordinary temporal/process connector, not arbitrary names.
+            r'(?!(?:both|the)\s+parties(?=\s*(?:[.,;!?)]|$|\b(?:before|after|in\s+writing|under\s+this\s+agreement)\b)))'
             r'([A-Z][a-z]+(?:\s+[A-Z]\.?)?\s+[A-Z][a-z]+)'
             r'|(?:^|\n)\s*(?:per|name|print(?:ed)?\s+name|witness|tenant|'
             r'landlord|employee|purchaser|buyer|seller|vendor)\s*[:\-]\s*'
