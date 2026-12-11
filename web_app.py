@@ -71,6 +71,24 @@ if not os.environ.get("DEEPSEEK_API_KEY"):
     st.error("Analysis service is not configured.")
     st.stop()
 
+payment_mode = os.environ.get("CONTRACTSHIELD_STRIPE_SANDBOX", "0")
+if payment_mode not in ("0", "1"):
+    st.error("Payment mode is not configured.")
+    st.stop()
+sandbox_payment = payment_mode == "1"
+checkout = None
+if sandbox_payment:
+    from web_checkout import SandboxCheckout
+    try:
+        checkout = SandboxCheckout()
+    except Exception:
+        st.error("Stripe sandbox is not configured. Contact the preview administrator.")
+        st.stop()
+    st.info("Stripe sandbox only: CA$4.99 simulated payment for one review. No real money is charged. Use synthetic samples only.")
+    incoming_order = st.query_params.get("review_order")
+    if incoming_order:
+        st.session_state["review_order"] = incoming_order
+
 st.header("Upload your contract")
 with st.container(border=True):
     st.caption("Step 1 · Select a readable sample agreement, then tell us which party you represent.")
@@ -86,9 +104,49 @@ with st.container(border=True):
         contract_type = st.selectbox("Contract type", ["Automatic detection"] + sorted(TYPE_SIGNALS))
     selected_type = "" if contract_type == "Automatic detection" else contract_type
     st.caption("PDF, DOCX or TXT · 10 MB · 60 PDF pages · 60,000 characters · Nonconfidential samples only.")
-    analyze_clicked = st.button("Analyze my contract", type="primary", use_container_width=True, disabled=not uploaded or not role.strip())
+    fingerprint = (hashlib.sha256(uploaded.getvalue()).hexdigest(), uploaded.name, role, province, selected_type) if uploaded else None
+    valid_input = bool(uploaded and role.strip())
+    order = st.session_state.get("review_order")
+    paid = False
+    if sandbox_payment:
+        if order:
+            try:
+                order_status, payment_url = checkout.status(order, fingerprint if valid_input else None)
+                if order_status == "paid":
+                    paid = valid_input
+                    st.success("Test payment verified. Upload the same file and select the original review options if needed.")
+                elif order_status == "unpaid":
+                    st.info("Test payment not completed.")
+                    if payment_url:
+                        st.link_button("Continue to Stripe Checkout", payment_url, type="primary")
+                elif order_status == "different_contract":
+                    st.warning("This checkout belongs to a different file or review configuration. Restore the original options.")
+                elif order_status in ("expired", "consumed"):
+                    st.caption("Previous checkout " + order_status + ".")
+                    if st.button("Start a new test checkout"):
+                        st.session_state.pop("review_order", None)
+                        if "review_order" in st.query_params:
+                            del st.query_params["review_order"]
+                        st.rerun()
+                elif order_status == "running":
+                    st.warning("Review already in progress or interrupted. Contact the preview administrator; do not pay again.")
+            except Exception:
+                st.warning("Payment could not be verified. Do not pay again. Check the sandbox configuration.")
+        elif st.button("Create CA$4.99 test checkout", type="primary", disabled=not valid_input):
+            try:
+                from pipeda_compliance import detect_personal_information
+                sample_text = read_document(uploaded.name, uploaded.getvalue())
+                if detect_personal_information(sample_text):
+                    raise ValueError("Sample requires redaction.")
+                token, _url = checkout.create(fingerprint)
+                st.session_state["review_order"] = token
+                st.query_params["review_order"] = token
+                st.rerun()
+            except Exception:
+                st.error("Checkout could not be created. Verify the sample and sandbox configuration.")
+    analyze_clicked = st.button("Analyze my contract", type="primary", use_container_width=True,
+                                disabled=not valid_input or (sandbox_payment and not paid))
 
-fingerprint = (hashlib.sha256(uploaded.getvalue()).hexdigest(), uploaded.name, role, province, selected_type) if uploaded else None
 if st.session_state.get("review_fingerprint") != fingerprint:
     for key in ("web_result","saved_answer","saved_redline"):
         st.session_state.pop(key,None)
@@ -99,18 +157,34 @@ if analyze_clicked:
     if not uploaded or not role.strip():
         st.error("Provide a contract and select your role.")
     else:
+        claimed = False
+        finished = False
         try:
             with st.spinner("Reviewing contract and drafting recommendations..."):
                 text = read_document(uploaded.name, uploaded.getvalue())
+                if sandbox_payment:
+                    if not order or not checkout.claim(order, fingerprint):
+                        raise ValueError("A verified unused test payment is required.")
+                    claimed = True
                 client = build_client(PROVIDER_DEEPSEEK).with_options(max_retries=0,timeout=180.0)
                 model = os.environ.get("DEEPSEEK_MODEL", DEEPSEEK_MODELS["DeepSeek Flash"][PROVIDER_DEEPSEEK])
                 if model not in {v[PROVIDER_DEEPSEEK] for v in DEEPSEEK_MODELS.values()}:
                     raise ValueError("Unsupported configured model.")
                 def caller(system, user, max_tokens):
                     return complete_review(client, model, system, user, max_tokens, before_request=ACCESS.reserve_request)
-                st.session_state["web_result"] = review(text, province, role, guarded_caller(caller), selected_type)
+                completed_review = review(text, province, role, guarded_caller(caller), selected_type)
+                if claimed:
+                    # Consume before displaying; an interrupted finalization fails closed.
+                    finished = True
+                    checkout.finish(order)
+                st.session_state["web_result"] = completed_review
                 st.session_state["review_fingerprint"] = fingerprint
         except Exception as exc:
+            if claimed and not finished:
+                try:
+                    checkout.release_failed(order)
+                except Exception:
+                    st.warning("Unable to release the test payment claim. Contact the preview administrator.")
             import logging
             status = getattr(exc, "status_code", None)
             logging.getLogger("contractshield.web").warning("Review failed: type=%s status=%s", type(exc).__name__, status)
@@ -324,7 +398,7 @@ if result:
         with st.expander("Draft negotiation email"):
             st.text(email)
             st.download_button("Download email draft", email, "negotiation-draft.txt", "text/plain")
-if result:
+if result and not sandbox_payment:
     st.divider()
     st.header("Ask your contract")
     with st.expander("Ask about this contract"):
@@ -485,32 +559,35 @@ with compare_tab:
                 st.warning("Provide two readable documents within preview limits.")
 
 with draft_tab:
-    with st.expander("Draft a synthetic commercial agreement"):
-        from web_drafting import DRAFT_TYPES, generate_sample
-        st.caption("Sample drafting only. Up to two model completions plus provider retries; paid API usage. No real names or confidential deal information.")
-        draft_type=st.selectbox("Sample agreement type",DRAFT_TYPES)
-        draft_role=st.selectbox("Drafting perspective",["Seller / supplier","Buyer / customer"])
-        requirements=st.text_area("Synthetic requirements, one per line",max_chars=4000)
-        input_signature=(draft_type,draft_role,requirements)
-        if st.button("Generate preliminary draft"):
-            st.session_state.pop("saved_draft",None)
-            try:
-                client=build_client(PROVIDER_DEEPSEEK).with_options(max_retries=0,timeout=180.0)
-                model=DEEPSEEK_MODELS["DeepSeek Flash"][PROVIDER_DEEPSEEK]
-                draft=generate_sample(draft_type,draft_role,requirements,guarded_caller(lambda a,b,c:complete_review(client,model,a,b,c,before_request=ACCESS.reserve_request)))
-                st.session_state["saved_draft"]=(input_signature,draft)
-            except Exception:
-                st.warning("Sample draft unavailable within preview limits.")
-        saved=st.session_state.get("saved_draft")
-        if saved and saved[0]==input_signature:
-            draft=saved[1]
-            st.warning(draft["note"])
-            st.text(draft["text"])
-            for finding in draft["findings"]:
-                st.text(finding["issue"])
-            for conflict in draft["requirement_conflicts"]:
-                st.warning(conflict["requirement"]+": "+conflict["issue"])
-            st.download_button("Download preliminary sample","DRAFT — REQUIRES QUALIFIED REVIEW\n\n"+draft["text"],"sample-draft.txt","text/plain")
+    if sandbox_payment:
+        st.caption("Separate AI drafting is disabled in the single-review payment sandbox.")
+    else:
+        with st.expander("Draft a synthetic commercial agreement"):
+            from web_drafting import DRAFT_TYPES, generate_sample
+            st.caption("Sample drafting only. Up to two model completions plus provider retries; paid API usage. No real names or confidential deal information.")
+            draft_type=st.selectbox("Sample agreement type",DRAFT_TYPES)
+            draft_role=st.selectbox("Drafting perspective",["Seller / supplier","Buyer / customer"])
+            requirements=st.text_area("Synthetic requirements, one per line",max_chars=4000)
+            input_signature=(draft_type,draft_role,requirements)
+            if st.button("Generate preliminary draft"):
+                st.session_state.pop("saved_draft",None)
+                try:
+                    client=build_client(PROVIDER_DEEPSEEK).with_options(max_retries=0,timeout=180.0)
+                    model=DEEPSEEK_MODELS["DeepSeek Flash"][PROVIDER_DEEPSEEK]
+                    draft=generate_sample(draft_type,draft_role,requirements,guarded_caller(lambda a,b,c:complete_review(client,model,a,b,c,before_request=ACCESS.reserve_request)))
+                    st.session_state["saved_draft"]=(input_signature,draft)
+                except Exception:
+                    st.warning("Sample draft unavailable within preview limits.")
+            saved=st.session_state.get("saved_draft")
+            if saved and saved[0]==input_signature:
+                draft=saved[1]
+                st.warning(draft["note"])
+                st.text(draft["text"])
+                for finding in draft["findings"]:
+                    st.text(finding["issue"])
+                for conflict in draft["requirement_conflicts"]:
+                    st.warning(conflict["requirement"]+": "+conflict["issue"])
+                st.download_button("Download preliminary sample","DRAFT — REQUIRES QUALIFIED REVIEW\n\n"+draft["text"],"sample-draft.txt","text/plain")
 
 
 with privacy_tab:
