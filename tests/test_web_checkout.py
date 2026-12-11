@@ -107,3 +107,48 @@ def test_wrong_price_cannot_create_checkout(tmp_path):
     store = SandboxCheckout("sk_test_fake", str(tmp_path / "orders.db"), fake)
     with pytest.raises(ValueError):
         store.create(FINGERPRINT)
+
+
+def test_pay_first_binds_only_on_first_claim(tmp_path):
+    fake = FakeStripe()
+    store = SandboxCheckout("sk_test_fake", str(tmp_path / "orders.db"), fake)
+    token, _ = store.create()
+    assert store.status(token)[0] == "unpaid"
+    assert not store.claim(token, FINGERPRINT)
+    fake.pay()
+    assert store.status(token)[0] == "paid"
+    assert not store.claim(token, None)
+    other = FINGERPRINT + ("other",)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        claims = list(pool.map(lambda fp: store.claim(token, fp), [FINGERPRINT, other]))
+    assert sorted(claims) == [False, True]
+    winner, loser = (FINGERPRINT, other) if claims[0] else (other, FINGERPRINT)
+    store.release_failed(token)
+    assert not store.claim(token, loser)
+    assert store.claim(token, winner)
+    store.finish(token)
+    assert not store.claim(token, winner)
+
+
+def test_payment_first_hides_upload_before_verified_payment(monkeypatch, tmp_path):
+    from pathlib import Path
+    from streamlit.testing.v1 import AppTest
+    import web_checkout
+    fake = FakeStripe()
+    store = SandboxCheckout("sk_test_fake", str(tmp_path / "ui.db"), fake)
+    monkeypatch.setattr(web_checkout, "SandboxCheckout", lambda: store)
+    monkeypatch.setenv("CONTRACTSHIELD_LOCAL_NO_PASSWORD", "1")
+    monkeypatch.setenv("CONTRACTSHIELD_STRIPE_SANDBOX", "1")
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "offline-test-key")
+    app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "web_app.py")).run()
+    app.checkbox(key="preview_consent").check().run()
+    assert not app.exception
+    assert not app.get("file_uploader")
+    next(b for b in app.button if b.label == "Create CA$4.99 test checkout").click().run()
+    assert not app.exception
+    assert not app.get("file_uploader")
+    fake.pay()
+    app.run()
+    assert not app.exception
+    assert any(h.value == "Upload your contract" for h in app.header)
+    assert next(b for b in app.button if b.label == "Analyze my contract").disabled
