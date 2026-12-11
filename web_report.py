@@ -82,7 +82,10 @@ def make_pdf(result):
         table(["Ref.", "Discussion priority", "Risk", "Impact"], [[n,short(item["title"],100),item["risk"].title(),item.get("party_impact","unknown").title()] for n,item in ranked[:4]], [38,246,80,128], severity_col=2)
     else:
         add("No AI recommendations reported. This is not a signing clearance.")
-    add("Review status: critique " + audit.get("status","not recorded").replace("_"," ") + "; correction " + repair.get("status","not recorded").replace("_"," ") + ". All drafts require human review.", "Small")
+    correction_label = repair.get("status","not recorded")
+    if audit.get("status") == "unavailable" and correction_label == "not_needed":
+        correction_label = "not attempted because critique unavailable"
+    add("Review status: critique " + audit.get("status","not recorded").replace("_"," ") + "; correction " + correction_label.replace("_"," ") + ". All drafts require human review.", "Small")
     add(short(result["disclaimer"],500), "Small")
     story.append(PageBreak())
     add("Risk matrix & negotiation checklist", "Title")
@@ -97,13 +100,15 @@ def make_pdf(result):
     add("Stated amounts: " + (short("; ".join(dict.fromkeys(money)), 300) if money else "None extracted"))
     add("Stated payment periods: " + (short("; ".join(dict.fromkeys(periods)), 150) if periods else "None extracted"))
     add("Amounts are not automatically contract values, liability caps or loss forecasts; confirm their purpose in the source.", "Small")
-    add("Questions to take into negotiation", "Heading2")
-    for question in result["questions"][:4]:
-        add("- " + short(question,180))
-    if len(result["questions"]) > 4:
-        add("Further questions appear in the detailed report.", "Small")
+    add("See the detailed questions to resolve for negotiation preparation.", "Small")
     story.append(PageBreak())
     add("Detailed analysis", "Title")
+    if result["questions"]:
+        add("Questions to take into negotiation", "Heading2")
+        for question in result["questions"][:4]:
+            add("- " + short(question,180))
+        if len(result["questions"]) > 4:
+            add("All questions are reproduced at the end of this report.", "Small")
     add("Contract summary", "Heading2")
     add(result["summary"])
     add("Clause recommendations", "Heading2")
@@ -131,7 +136,7 @@ def make_pdf(result):
         if finding["suggestion"]:
             add("Suggested wording: " + finding["suggestion"])
     add("Drafting quality review", "Heading2")
-    add("Correction status: " + result.get("repair", {}).get("status", "not recorded"))
+    add("Correction status: " + correction_label.replace("_"," "))
     if result.get("repair", {}).get("reason"):
         add("Correction diagnostic: " + result["repair"]["reason"].replace("_", " "))
     audit = result.get("second_pass", {})
